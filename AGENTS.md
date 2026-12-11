@@ -34,8 +34,10 @@ src/logic.js       PURE timing logic, shared by the browser and Node tests (no D
 src/app.js         State, rendering, events, import/export, persistence
 scripts/build.mjs  Inlines CSS + JS into one HTML file and stamps the version
 scripts/serve.mjs  Minimal static file server for local dev
+scripts/release.sh Version bump + CHANGELOG date + commit + local tag (does not push)
 test/logic.test.js Unit tests for src/logic.js (node:test, CommonJS)
-.github/workflows/ ci.yml (push to main / PRs), release.yml (tags v*.*.*: test, build, Pages deploy, GitHub Release)
+.github/workflows/deploy.yml  On tag v*: build and deploy to GitHub Pages
+CHANGELOG.md       Release notes (Keep a Changelog). New entries go under "Unreleased".
 ```
 
 `dist/` is build output and is git-ignored. Never edit or commit it.
@@ -186,10 +188,23 @@ The app has to work offline from `file://`.
 
 ## Releasing (maintainer workflow, don't do this unless asked)
 
-`npm run release:patch|minor|major` (runs `npm version` and pushes the tag) or `git tag vX.Y.Z && git push origin vX.Y.Z`.
-`release.yml` then tests, builds, deploys to `https://<user>.github.io/<repo>/` and creates a GitHub Release with
-the standalone HTML attached. Tags containing `-` (e.g. `v1.3.0-beta.1`) become pre-releases.
-The `github-pages` environment must allow tags `v*` (see README).
+The tag name is the app version; a change without a new tag is not a release. The full checklist is in
+`README.md` ("Releasing"), summarized here:
+
+1. User-facing changes get a line under `## [Unreleased]` in `CHANGELOG.md`.
+2. On the default branch (`master`), with a clean tree, run `scripts/release.sh <version|patch|minor|major>` (also
+   `npm run release -- X`, `npm run release:patch|minor|major`). It bumps `package.json` +
+   `package-lock.json`, runs `npm test` and `npm run build`, dates the Unreleased entries, commits
+   `release: vX.Y.Z` and creates the local tag. It never pushes and never edits code.
+3. The maintainer reviews the commit and pushes `master` **and** the tag. Only the tag triggers
+   `deploy.yml` (tags `v*`): it verifies package/lock versions, runs `npm ci` + `npm run build`
+   (version from the tag), and deploys `dist/` to `https://<user>.github.io/<repo>/`.
+4. The workflow does **not** run the tests (step 2 does) and creates **no** GitHub Release;
+   `dist/wcs-musicality-planner.html` is served as a standalone file next to the app.
+5. Tags are never reused: for a bad release, cut a new patch version. Re-run a failed deploy from the
+   Actions tab. The `github-pages` environment must allow tags `v*` (see README).
+
+Don't bump `version`, commit release metadata or create tags unless the maintainer asks.
 
 ## Testing expectations
 
@@ -208,7 +223,8 @@ The `github-pages` environment must allow tags `v*` (see README).
 - Keep the app accessible on phones (layout collapses at 900px). Test narrow widths when changing layout.
 - No tracking, analytics or network calls.
 - Small focused commits with clear messages. Update `README.md` (user-facing) and this file (architecture,
-  conventions) when you change behavior or structure.
+  conventions) when you change behavior or structure. User-facing changes get a line under
+  `## [Unreleased]` in `CHANGELOG.md` (the release script dates that section).
 - Licensed under MIT (`LICENSE`). Only add dependencies with MIT-compatible licenses, and only after asking.
 
 ## Ideas on the roadmap (not implemented)

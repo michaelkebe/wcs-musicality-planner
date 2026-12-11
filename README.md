@@ -17,11 +17,11 @@ Working on the code with an AI coding agent? See [AGENTS.md](AGENTS.md).
 
 ```
 src/            app source (index.html, styles.css, logic.js, app.js)
-scripts/        build.mjs (inlines everything into one file), serve.mjs (local server)
+scripts/        build.mjs (inlines everything into one file), serve.mjs (local server),
+                release.sh (version bump, CHANGELOG date, commit and tag)
 test/           unit tests for the timing logic (node:test)
-.github/workflows/
-  ci.yml        tests + build on push to main and on PRs
-  release.yml   on tag v*.*.*: test, build, deploy to GitHub Pages, create GitHub Release
+.github/workflows/deploy.yml   on tag v*: build and deploy to GitHub Pages
+CHANGELOG.md    release notes (Keep a Changelog format)
 ```
 
 ## Local development
@@ -56,32 +56,71 @@ You can also just open `src/index.html` directly in a browser.
 
 ## Releasing
 
-Bump the version, tag it and push in one step:
+Releases are cut locally with `scripts/release.sh` and deployed by pushing the tag. The tag name is the
+app version: a change without a new tag is not a release.
+
+**Before you start**
+
+- Release from your default branch (`master` here): the script bumps and tags whatever `HEAD` is,
+  so don't tag a feature branch.
+- Add user-facing notes under `## [Unreleased]` in `CHANGELOG.md`. The script only dates them.
+- Commit everything; the script refuses a dirty tree.
+- Pick the next version: `patch` for fixes, `minor` for features, `major` for breaking changes.
+  Tags are never reused. The `github-pages` environment must allow tags `v*`
+  (see *One-time GitHub setup*, step 4).
+
+### 1. Cut the release
 
 ```bash
-npm run release:patch   # 1.0.0 -> 1.0.1
-npm run release:minor   # 1.0.0 -> 1.1.0
-npm run release:major   # 1.0.0 -> 2.0.0
+scripts/release.sh 1.2.3        # explicit version
+scripts/release.sh patch        # 1.0.0 -> 1.0.1 (also: minor, major)
+
+npm run release -- 1.2.3        # the same, through npm
+npm run release:patch           # also: release:minor, release:major
 ```
 
-(`npm version` updates `package.json`, commits, and creates the tag `vX.Y.Z`.)
+The script:
 
-Or tag manually:
+1. bumps `package.json` and `package-lock.json` and checks that both agree,
+2. runs `npm test` and `npm run build`,
+3. inserts `## [X.Y.Z] - <date>` under `## [Unreleased]` in `CHANGELOG.md`,
+4. commits `release: vX.Y.Z` and creates the local tag `vX.Y.Z`.
+
+It stops on a dirty tree, a missing Unreleased heading, a version/lock mismatch or an existing tag.
+It never pushes.
+
+### 2. Review and push
 
 ```bash
-git tag v1.2.3
-git push origin v1.2.3
+git show --stat HEAD
+git push && git push origin v1.2.3
 ```
 
-The **Release & Deploy** workflow then:
+Pushing the branch alone does not deploy. Only the tag push starts the **Deploy** workflow.
 
-1. runs the tests,
-2. builds a single self-contained `index.html` with the version from the tag,
-3. deploys it to `https://<user>.github.io/<repo-name>/`,
-4. creates a GitHub Release with auto-generated notes and the standalone `wcs-musicality-planner.html` attached.
+### 3. What the Deploy workflow does
 
-Tags with a suffix (e.g. `v1.3.0-beta.1`) are marked as pre-releases.
-The tag's version wins over `package.json`. If they differ, the workflow logs a warning.
+`.github/workflows/deploy.yml` runs for tags matching `v*` and:
+
+- verifies that `package.json` and `package-lock.json` carry the same version,
+- runs `npm ci` and `npm run build` (the build stamps the tag's version into the app),
+- uploads `dist/` and deploys it to `https://<user>.github.io/<repo-name>/`.
+
+It does **not** run the tests (the release script already did) and does **not** create a GitHub Release.
+The standalone offline file is served with the site:
+`https://<user>.github.io/<repo-name>/wcs-musicality-planner.html`.
+
+Tags with a suffix (e.g. `v1.3.0-beta.1`) deploy the same way. The tag's version wins over
+`package.json`; if they differ, the build logs a warning.
+
+### If the deploy fails
+
+- Open the failed run under **Actions → Deploy to GitHub Pages** and use **Re-run jobs** for a
+  transient failure. The tag is unchanged.
+- If the tag points at a broken commit, fix it on `master` and cut a **new patch version**. Move a
+  tag only if nobody has used it yet: `git tag -d vX.Y.Z && git push origin :refs/tags/vX.Y.Z`.
+- *"Tag vX.Y.Z is not allowed to deploy to github-pages"* means the environment's tag rule is
+  missing (see *One-time GitHub setup*, step 4).
 
 ## Metronome
 

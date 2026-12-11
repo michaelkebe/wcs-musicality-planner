@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- `scripts/release.sh` and a `CHANGELOG.md`; the release process is documented in the README.
+
+## [1.0.0] - 2026-12-11
+
+### Added
+
+- Pattern library with name, length, hit points, color and note.
+- Sequences with Rock & Go (R&G) and extensions.
+- Song structure with phrases, half phrases, extra 8s and breaks.
+- Timeline grid with gold hit ribbons for phrase changes, small 1s and breaks.
+- Metronome with a moving playhead, tap tempo, tapped count-in, loop, follow and optional hit sound.
+- Autosave in the browser, JSON import/export and a standalone offline HTML file.
