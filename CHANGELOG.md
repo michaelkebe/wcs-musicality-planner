@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-11
+
 ### Fixed
 
 - Song structure and pattern library: editing a value keeps the sidebar scrolled where it was instead of jumping to the top; a focused length input keeps focus while stepping with the spinner or arrow keys.
