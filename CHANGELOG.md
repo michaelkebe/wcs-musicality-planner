@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Pattern editor: typing a custom length no longer swallows the next click (Save, a length preset or a hit point).
+
 ## [1.0.1] - 2026-12-11
 
 ### Added

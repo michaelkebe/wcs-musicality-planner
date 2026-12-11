@@ -699,6 +699,9 @@ function toast(msg) {
 }
 
 let edit = null;
+const LEN_PRESETS = [3, 4, 6, 8, 10, 12];
+const hitPicker = e => Array.from({ length: e.len }, (_, i) => i + 1)
+  .map(c => `<button class="${e.hits.includes(c) ? 'on' : ''}" data-a="e-hit" data-v="${c}">${c}</button>`).join('');
 function openPatternEditor(id) {
   const p = id ? state.patterns.find(x => x.id === id) : null;
   edit = p ? JSON.parse(JSON.stringify(p)) : { id: null, name: '', len: 6, hits: [3], color: PALETTE[state.patterns.length % PALETTE.length], note: '' };
@@ -712,11 +715,11 @@ function renderEditor() {
     <div class="f"><label>Name</label><input type="text" id="pName" value="${esc(e.name)}" placeholder="e.g. Left Side Pass with Inside Turn"></div>
     <div class="f"><label>Length (counts)</label>
       <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
-        ${[3, 4, 6, 8, 10, 12].map(n => `<button class="${e.len === n ? 'on' : ''}" data-a="e-len" data-v="${n}">${n}</button>`).join('')}
+        ${LEN_PRESETS.map(n => `<button class="${e.len === n ? 'on' : ''}" data-a="e-len" data-v="${n}">${n}</button>`).join('')}
         <span class="small muted">or</span><input type="number" id="pLen" min="2" max="32" value="${e.len}" style="width:70px">
       </div></div>
     <div class="f"><label>Potential Hit Points: the counts of the pattern that can hit a 1 in the music</label>
-      <div class="hitpick">${Array.from({ length: e.len }, (_, i) => i + 1).map(c => `<button class="${e.hits.includes(c) ? 'on' : ''}" data-a="e-hit" data-v="${c}">${c}</button>`).join('')}</div></div>
+      <div class="hitpick">${hitPicker(e)}</div></div>
     <div class="f"><label>Color</label><div class="colors">${PALETTE.map(c => `<button style="--c:${c}" class="${e.color === c ? 'on' : ''}" data-a="e-col" data-v="${c}"></button>`).join('')}</div></div>
     <div class="f"><label>Note (optional)</label><input type="text" id="pNote" value="${esc(e.note)}" placeholder="e.g. great for breaks"></div>
     <div class="mfoot">
@@ -726,12 +729,26 @@ function renderEditor() {
       <button class="primary" data-a="e-save">Save</button>
     </div></div></div>`;
   const ln = document.getElementById('pLen');
-  ln.onchange = () => { syncEditFields(); const v = Math.max(2, Math.min(32, +ln.value || 6)); edit.len = v; edit.hits = edit.hits.filter(h => h <= v); renderEditor(); };
+  ln.onchange = () => { syncEditFields(); refreshEditorLen(); };
   setTimeout(() => { const n = document.getElementById('pName'); if (n && !e.id) n.focus(); }, 0);
 }
+// Updates the length-dependent controls in place. Re-rendering the whole modal on 'change'
+// would replace the button under the pointer (blur/change fires before click), which swallowed
+// the first click on Save, a preset or a hit point after typing a custom length.
+function refreshEditorLen() {
+  document.querySelectorAll('[data-a="e-len"]').forEach(b => b.classList.toggle('on', +b.dataset.v === edit.len));
+  const picker = document.querySelector('.hitpick');
+  if (picker) picker.innerHTML = hitPicker(edit);
+}
 function syncEditFields() {
-  const n = document.getElementById('pName'), no = document.getElementById('pNote');
-  if (n) edit.name = n.value; if (no) edit.note = no.value;
+  const n = document.getElementById('pName'), no = document.getElementById('pNote'), ln = document.getElementById('pLen');
+  if (n) edit.name = n.value;
+  if (no) edit.note = no.value;
+  if (ln) {
+    edit.len = Math.max(2, Math.min(32, +ln.value || 6));
+    edit.hits = edit.hits.filter(h => h <= edit.len);
+    if (ln.value !== String(edit.len)) ln.value = edit.len;
+  }
 }
 
 function downloadFile(name, content, type) {
