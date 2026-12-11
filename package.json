@@ -1,0 +1,19 @@
+{
+  "name": "wcs-musicality-planner",
+  "version": "1.0.0",
+  "description": "Plan West Coast Swing pattern sequences and check which hit points land on phrase changes and small 1s.",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/",
+    "start": "node scripts/serve.mjs src",
+    "preview": "npm run build && node scripts/serve.mjs dist",
+    "release:patch": "npm version patch && git push --follow-tags",
+    "release:minor": "npm version minor && git push --follow-tags",
+    "release:major": "npm version major && git push --follow-tags"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

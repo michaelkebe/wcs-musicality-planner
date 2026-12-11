@@ -1,0 +1,957 @@
+'use strict';
+
+const APP_VERSION_RAW = '__APP_VERSION__';
+const APP_VERSION = APP_VERSION_RAW.startsWith('__') ? 'dev' : APP_VERSION_RAW;
+const STORAGE_KEY = 'wcs-musicality-planner:state:v1';
+
+const TARGET_LABEL = { phrase: 'Phrase change', break: 'Break', small1: 'Small 1', five: '5' };
+// Text on the corner ribbon of a grid cell when a potential hit point lands on that target.
+const RIBBON = { phrase: 'PC', break: 'BRK', small1: '1', five: '5' };
+// Tiny legend cell that looks like a real timeline cell (marker line on top + beat label).
+const miniCell = (cls, label = '') => `<span class="msample ${cls}"><span class="mb">${label}</span></span>`;
+const ribbon = (t, extra = '') => `<span class="ribbon r-${t}${extra}">${RIBBON[t]}</span>`;
+const PALETTE = ['#4f8cff','#ff7a59','#2bb673','#a463f2','#f5b700','#00a8a8','#e84393','#8d6e63','#c0392b','#16a085','#6c5ce7','#d35400','#546e7a','#7cb342'];
+const uid = () => Math.random().toString(36).slice(2, 10);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+/* Default pattern library. IDs are fixed so exported sequences that use the
+   defaults stay linked to them across devices and versions. */
+const DEFAULT_PATTERNS = [
+  { id: '1kb3p9v4', name: "Sugar Push", len: 6, hits: [5], color: '#4f8cff', note: "" },
+  { id: '63pax6o3', name: "Sugar Tuck", len: 6, hits: [5], color: '#ff7a59', note: "" },
+  { id: '4f3i809e', name: "Left Side Pass", len: 6, hits: [5], color: '#2bb673', note: "Hit into double resistance" },
+  { id: 'm7qys7ut', name: "Underarm Turn", len: 6, hits: [3], color: '#f5b700', note: "" },
+  { id: '5e3mq5l3', name: "Inside Turn", len: 6, hits: [5], color: '#00a8a8', note: "" },
+  { id: 'rh3fmgyc', name: "Free Spin", len: 6, hits: [3], color: '#e84393', note: "" },
+  { id: 'mf7zi2kc', name: "Whip", len: 8, hits: [5], color: '#8d6e63', note: "" },
+  { id: 'dceus75s', name: "Reverse Whip", len: 8, hits: [5], color: '#16a085', note: "" },
+  { id: 'tctwnx1h', name: "Underarm Turn (Cutoff)", len: 3, hits: [3], color: '#546e7a', note: "" },
+  { id: 'u4pvbt8i', name: "Back to Back", len: 6, hits: [3], color: '#7cb342', note: "" },
+  { id: '88agilm8', name: "Showgirl", len: 6, hits: [3], color: '#4f8cff', note: "" },
+  { id: '34dnddc2', name: "Slingshot", len: 6, hits: [3], color: '#ff7a59', note: "" }
+];
+
+function defaultState() {
+  const patterns = DEFAULT_PATTERNS.map(p => Object.assign({}, p, { hits: p.hits.slice() }));
+  const id = (n) => patterns.find(p => p.name === n).id;
+  const item = (n, rg = false, ext = 0) => ({ uid: uid(), pid: id(n), rg, ext });
+  // 6+6+6+6+8 = 32 counts: lands on the phrase, but no hit point hits a 1.
+  const s1 = { id: uid(), name: 'Classic 6-6-6-6-8', start: 1, items: [
+    item('Sugar Push'), item('Left Side Pass'), item('Underarm Turn'), item('Inside Turn'), item('Whip')
+  ] };
+  // R&G shifts everything by 2: Left Side Pass 5 -> small 1 (count 9),
+  // Free Spin 3 -> small 1 (count 25), Whip 5 -> phrase change (count 33).
+  const s2 = { id: uid(), name: 'Rock & Go: whip on the phrase', start: 1, items: [
+    item('Sugar Push', true), item('Left Side Pass'), item('Sugar Tuck'), item('Inside Turn'), item('Free Spin'), item('Whip')
+  ] };
+  return {
+    version: 1,
+    patterns,
+    song: [1, 2, 3, 4].map(() => ({ type: 'phrase', len: 32 })),
+    sequences: [s2, s1],
+    current: s2.id,
+    settings: { showFives: false, onlyTargets: false, bpm: 100, volume: 0.7, playMode: 'song', loop: true, follow: true, hitSound: false, accentFives: false }
+  };
+}
+
+/* Persistence: localStorage when available (e.g. on GitHub Pages).
+   Files from "Save app + data" carry their own embedded data, which wins. */
+const storage = (() => {
+  try { const k = '__wcs_probe__'; window.localStorage.setItem(k, '1'); window.localStorage.removeItem(k); return window.localStorage; }
+  catch (e) { return null; }
+})();
+function persist() {
+  if (!storage) return;
+  try { storage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+function loadInitial() {
+  try {
+    const raw = document.getElementById('embedded-data').textContent.trim();
+    if (raw && raw !== 'null') { const d = JSON.parse(raw); if (validState(d)) return normalize(d); }
+  } catch (e) {}
+  if (storage) {
+    try {
+      const raw = storage.getItem(STORAGE_KEY);
+      if (raw) { const d = JSON.parse(raw); if (validState(d)) return normalize(d); }
+    } catch (e) {}
+  }
+  return defaultState();
+}
+function validState(d) { return d && Array.isArray(d.patterns) && Array.isArray(d.sequences) && Array.isArray(d.song); }
+function normalize(d) {
+  d.settings = Object.assign({ showFives: false, onlyTargets: false, bpm: 100, volume: 0.7, playMode: 'song', loop: true, follow: true, hitSound: false, accentFives: false }, d.settings || {});
+  d.settings.bpm = clampBpm(d.settings.bpm);
+  d.settings.volume = Math.max(0, Math.min(1, +d.settings.volume || 0));
+  if (!['song', 'seq'].includes(d.settings.playMode)) d.settings.playMode = 'song';
+  d.patterns.forEach((p, i) => { p.id = p.id || uid(); p.len = +p.len || 6; p.hits = (p.hits || []).map(Number).filter(h => h >= 1 && h <= p.len); p.color = p.color || PALETTE[i % PALETTE.length]; p.note = p.note || ''; });
+  if (!d.sequences.length) d.sequences.push({ id: uid(), name: 'Sequence 1', start: 1, items: [] });
+  d.sequences.forEach(s => { s.id = s.id || uid(); s.start = +s.start || 1; s.items = (s.items || []).map(it => ({ uid: it.uid || uid(), pid: it.pid, rg: !!it.rg, ext: +it.ext || 0 })); });
+  if (!d.sequences.find(s => s.id === d.current)) d.current = d.sequences[0].id;
+  d.song = d.song.filter(s => SECTION_TYPES[s.type]).map(s => ({ type: s.type, len: Math.max(1, +s.len || SECTION_TYPES[s.type].len) }));
+  if (!d.song.length) d.song = [{ type: 'phrase', len: 32 }];
+  return d;
+}
+
+function clampBpm(v) { return Math.max(40, Math.min(220, Math.round(+v || 100))); }
+
+let state = loadInitial();
+let ui = { tab: 'patterns', sel: null, dragUid: null, dirty: false, delSeqArm: false, resetArm: false, clearArm: false };
+const patMap = () => Object.fromEntries(state.patterns.map(p => [p.id, p]));
+const curSeq = () => state.sequences.find(s => s.id === state.current);
+function changed() { ui.dirty = true; persist(); render(); }
+
+function hexA(hex, a) {
+  const h = hex.replace('#', ''); const n = parseInt(h.length === 3 ? h.split('').map(x => x + x).join('') : h, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+function posText(m) {
+  if (!m) return '';
+  return `${esc(m.name)} · 8-ct ${m.eight} · beat ${m.beat}`;
+}
+
+/* ---------- RENDER ---------- */
+function render() {
+  const seq = curSeq(); const pm = patMap();
+  const tl = computeTimeline(seq, pm);
+  const music = buildMusic(state.song, tl.endG);
+  const app = document.getElementById('app');
+  app.innerHTML = `
+  <header>
+    <h1>WCS <span>Musicality</span> Planner <small style="font-weight:400;font-size:11px;opacity:.6">${esc(APP_VERSION === 'dev' ? 'dev' : 'v' + APP_VERSION)}</small></h1>
+    <select id="seqSel" title="Sequence">${state.sequences.map(s => `<option value="${s.id}" ${s.id === state.current ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+    <button data-a="seq-new">+ New</button>
+    <button data-a="seq-dup">Duplicate</button>
+    <button data-a="seq-ren">Rename</button>
+    <button data-a="seq-del">${ui.delSeqArm ? 'Click again to delete' : 'Delete'}</button>
+    <span class="grow"></span>
+    <button data-a="reset" title="Restore the default patterns and sequences">${ui.resetArm ? 'Click again to reset' : 'Reset'}</button>
+    <button data-a="import">Import</button>
+    <button data-a="export">Export${ui.dirty ? ' •' : ''}</button>
+    <button data-a="saveapp" title="Download this app with all your data baked in">Save app + data</button>
+  </header>
+  <div class="layout">
+    <aside class="panel side">
+      <div class="tabs">
+        <button data-a="tab" data-v="patterns" class="${ui.tab === 'patterns' ? 'on' : ''}">Patterns</button>
+        <button data-a="tab" data-v="song" class="${ui.tab === 'song' ? 'on' : ''}">Song structure</button>
+        <button data-a="tab" data-v="help" class="${ui.tab === 'help' ? 'on' : ''}">Help</button>
+      </div>
+      ${ui.tab === 'patterns' ? renderLibrary(tl, music) : ui.tab === 'song' ? renderSong() : renderHelp()}
+    </aside>
+    <main>
+      ${renderSequence(seq, tl, music)}
+      <div class="panel" style="margin-top:14px">${renderGrid(tl, music)}</div>
+      <div class="panel" style="margin-top:14px">${renderHits(tl, music)}</div>
+    </main>
+  </div>
+  ${renderTransport(tl)}`;
+  bindDnD();
+  if (metro.playing) applyNow(false);
+  if (countInActive()) updateCountInUi();
+}
+
+function nextFit(p, tl, music) {
+  const first = tl.prevRG ? 2 : 1;
+  return (p.hits || []).slice().sort((a, b) => a - b).map(h => {
+    if (h < first) return { h, t: 'skip' };
+    const g = tl.endG + (h - first);
+    return { h, t: targetOf(music.counts[g], state.settings.showFives) || 'none' };
+  });
+}
+
+function renderLibrary(tl, music) {
+  return `
+  <h2>Pattern library <span class="grow"></span><button class="sm primary" data-a="pat-new">+ Pattern</button></h2>
+  <div class="small muted" style="margin-bottom:8px">Click a pattern to add it to the sequence. The badges show where each hit point would land if you added the pattern <b>next</b>.</div>
+  ${state.patterns.map(p => {
+    const nf = nextFit(p, tl, music);
+    return `<div class="pcard" style="--c:${p.color}">
+      <div class="body" data-a="add" data-id="${p.id}">
+        <div class="name">${esc(p.name)}</div>
+        <div class="meta">${p.len}C · hits on ${p.hits.length ? p.hits.join(', ') : '—'}</div>
+        ${p.note ? `<div class="note">${esc(p.note)}</div>` : ''}
+        <div class="badges">${nf.map(x => `<span class="bdg ${x.t}" title="Pattern count ${x.h}">${x.h} → ${x.t === 'none' ? '–' : x.t === 'skip' ? 'skipped' : TARGET_LABEL[x.t]}</span>`).join('')}</div>
+      </div>
+      <div class="acts">
+        <button class="sm" data-a="add" data-id="${p.id}" title="Add">＋</button>
+        <button class="sm" data-a="pat-edit" data-id="${p.id}" title="Edit">✎</button>
+      </div>
+    </div>`;
+  }).join('')}`;
+}
+
+function renderSong() {
+  const total = state.song.reduce((a, s) => a + s.len, 0);
+  return `
+  <h2>Song structure <span class="grow"></span><span class="small muted">${total} counts</span></h2>
+  <div class="small muted" style="margin-bottom:8px">Build the song from sections. Count 1 of a phrase is a <b>phrase change</b>, count 1 of a break is a <b>break</b>, and every other 1 of an 8-count is a <b>small 1</b>. The song keeps going with 32-count phrases if your sequence runs past the end.</div>
+  ${state.song.map((s, i) => `
+    <div class="srow">
+      <span class="small muted" style="width:18px">${i + 1}</span>
+      <select data-a="sec-type" data-i="${i}">${Object.entries(SECTION_TYPES).map(([k, v]) => `<option value="${k}" ${k === s.type ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
+      <input type="number" min="1" max="128" value="${s.len}" data-a="sec-len" data-i="${i}" title="Length in counts">
+      <button class="sm" data-a="sec-up" data-i="${i}">↑</button>
+      <button class="sm" data-a="sec-down" data-i="${i}">↓</button>
+      <button class="sm danger" data-a="sec-del" data-i="${i}">✕</button>
+    </div>`).join('')}
+  <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px">
+    <button class="sm" data-a="sec-add" data-v="phrase">+ Phrase (32)</button>
+    <button class="sm" data-a="sec-add" data-v="half">+ Half phrase (16)</button>
+    <button class="sm" data-a="sec-add" data-v="extra8">+ Extra 8</button>
+    <button class="sm" data-a="sec-add" data-v="break">+ Break</button>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:10px">
+    <span class="small muted" style="align-self:center">Presets:</span>
+    <button class="sm" data-a="sec-preset" data-v="4">4 phrases</button>
+    <button class="sm" data-a="sec-preset" data-v="8">8 phrases</button>
+    <button class="sm" data-a="sec-preset" data-v="mix">Phrases + break</button>
+  </div>
+  <hr style="border:none;border-top:1px solid var(--line);margin:14px 0">
+  <label class="chk"><input type="checkbox" data-a="set-fives" ${state.settings.showFives ? 'checked' : ''}> Count 5s as targets</label>`;
+}
+
+function renderHelp() {
+  return `<div class="small" style="line-height:1.5">
+  <p><b>Patterns</b> have a name, a length (6, 8, 10 …) and <b>hit points</b>, the pattern counts that can hit a 1 in the music (e.g. a whip on 3 or 5).</p>
+  <p><b>Sequence:</b> click patterns to add them. Drag the cards (or use ◀ ▶) to reorder them.</p>
+  <p><b>R&amp;G (Rock &amp; Go):</b> the pattern skips its last count (rock instead of anchor) and the next pattern starts on its 2. That's 2 counts shorter in total.</p>
+  <p><b>Ext:</b> extends the pattern by +2 or +4 counts (e.g. an anchor extension).</p>
+  <p><b>Start at count:</b> moves the whole sequence, e.g. to start on count 5 or in the second 8-count.</p>
+  <p><b>Grid:</b> one row is an 8-count. The colored line on top marks the music: <span class="bdg phrase">Phrase change</span> <span class="bdg small1">Small 1</span> <span class="bdg break">Break</span>. Potential hit points of a pattern are underlined with dots. When one lands on a target, the cell gets a gold ribbon in its top left corner (it flashes when the metronome plays that beat): <b>PC</b> = phrase change, <b>1</b> = small 1, <b>BRK</b> = break.</p>
+  <p><b>Count-in</b> (button next to Play, or key <b>C</b>): works like Tap and Play together. Tap it on the beat like a dance teacher counting in: <b>5, 6, 7, 8, 1</b>. Each tap sounds a wood block; the taps set the tempo, and on the <b>1</b> playback starts right away at that tempo. It always leads into a 1: if the start point (e.g. a selected pattern) isn't on a 1, playback starts at the 1 of that 8-count, which is outlined while you count. A pause of more than 2 s starts over, <b>Esc</b> cancels.</p>
+  <p><b>Jump while playing:</b> while the metronome runs, click any beat in the timeline and playback continues from that beat right away. In <i>Sequence</i> mode you can also click before the sequence start (lead-in).</p>
+  <p><b>Down / up beats:</b> odd beats (1, 3, 5, 7) are down beats, even beats (2, 4, 6, 8) are up beats. Up beats are shaded very lightly in the grid, and while playing you see "down" or "up" next to the count.</p>
+  <p><b>Metronome</b> (bar at the bottom): <b>Space</b> starts and stops it. Every <b>1</b> has a higher pitch, and phrase changes and breaks are highest. The current count is highlighted in the grid. If a pattern is selected, playback starts at that pattern. <b>Tap</b> sets the tempo from your taps. Mode <i>Song</i> plays the whole timeline, <i>Sequence</i> only your sequence.</p>
+  <p><b>Saving:</b> ${storage ? 'your work is saved automatically in this browser.' : 'this browser does not allow local storage, so changes are lost on reload.'} Use <b>Export</b> (JSON file) to back up or share, <b>Import</b> to load a file, or <b>Save app + data</b> for an offline HTML file with your data inside.</p>
+  </div>`;
+}
+
+function renderSequence(seq, tl, music) {
+  const pm = patMap();
+  const end = music.counts[tl.endG];
+  let toPhrase = null;
+  for (let g = tl.endG; g < music.counts.length; g++) if (music.counts[g].target === 'phrase') { toPhrase = g - tl.endG; break; }
+  let toOne = null;
+  for (let g = tl.endG; g < music.counts.length; g++) if (music.counts[g].beat === 1) { toOne = g - tl.endG; break; }
+  const hitsAll = tl.placements.flatMap(pl => pl.hits.filter(h => h.g != null).map(h => targetOf(music.counts[h.g], state.settings.showFives)));
+  const cnt = t => hitsAll.filter(x => x === t).length;
+  const plByUid = Object.fromEntries(tl.placements.map(pl => [pl.uid, pl]));
+  return `<div class="panel">
+    <div class="seqbar">
+      <h2 style="margin:0">Sequence</h2>
+      ${ui.renaming ? `<input id="renameInp" type="text" value="${esc(seq.name)}"> <button class="sm primary" data-a="ren-ok">OK</button>` : `<span class="muted">${esc(seq.name)}</span>`}
+      <span style="flex:1"></span>
+      <label class="small muted">Start at count <input type="number" min="1" max="512" value="${seq.start}" data-a="seq-start" style="width:68px"></label>
+      ${seq.items.length ? `<button class="sm danger" data-a="seq-clear">${ui.clearArm ? 'Click again to clear' : 'Clear'}</button>` : ''}
+    </div>
+    <div class="strip" id="strip">
+      ${seq.items.length ? seq.items.map((it, i) => {
+        const p = pm[it.pid]; const pl = plByUid[it.uid];
+        if (!p) return `<div class="chip" data-uid="${it.uid}" style="--c:#999"><div class="t">Missing pattern</div><div class="b"><button class="sm danger" data-a="it-del" data-uid="${it.uid}">✕</button></div></div>`;
+        const n = pl ? pl.counts.length : 0;
+        const range = pl && n ? `counts ${pl.start + 1}–${pl.end}` : '';
+        return `<div class="chip ${ui.sel === it.uid ? 'sel' : ''}" draggable="true" data-uid="${it.uid}" style="--c:${p.color}">
+          <div class="t" data-a="it-sel" data-uid="${it.uid}"><span class="n">#${i + 1}</span>${esc(p.name)}</div>
+          <div class="m" data-a="it-sel" data-uid="${it.uid}">${p.len}C → ${n} counts (${pl.first}–${pl.last}) · ${range}</div>
+          <div class="b">
+            <button class="sm ${it.rg ? 'on' : ''}" data-a="it-rg" data-uid="${it.uid}" title="Rock & Go: skip the last count, next pattern starts on 2">R&amp;G</button>
+            <button class="sm ${it.ext ? 'on' : ''}" data-a="it-ext" data-uid="${it.uid}" title="Extend by +2 / +4 counts">Ext${it.ext ? ' +' + it.ext : ''}</button>
+            <button class="sm" data-a="it-left" data-uid="${it.uid}">◀</button>
+            <button class="sm" data-a="it-right" data-uid="${it.uid}">▶</button>
+            <button class="sm" data-a="it-dup" data-uid="${it.uid}" title="Duplicate">⧉</button>
+            <button class="sm danger" data-a="it-del" data-uid="${it.uid}">✕</button>
+          </div>
+        </div>`;
+      }).join('') : `<div class="empty">Empty. Click a pattern in the library to add it.</div>`}
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="k">Total counts</div><div class="v">${tl.endG - (seq.start - 1)} <small>from count ${seq.start}</small></div></div>
+      <div class="stat"><div class="k">Next pattern starts at</div><div class="v">count ${tl.endG + 1}${tl.prevRG ? ' <small>(on its 2, R&G)</small>' : ''}<br><small>${posText(end)}</small></div></div>
+      <div class="stat"><div class="k">Counts to next phrase change</div><div class="v">${toPhrase === 0 ? '0 <small>✓ on the phrase</small>' : toPhrase} <small>${toOne === 0 ? '· on a 1' : '· ' + toOne + ' to next 1'}</small></div></div>
+      <div class="stat"><div class="k">Hits</div><div class="v"><span class="bdg phrase">${cnt('phrase')} PC</span> <span class="bdg small1">${cnt('small1')} small 1</span>${state.song.some(s => s.type === 'break') ? ` <span class="bdg break">${cnt('break')} break</span>` : ''}${state.settings.showFives ? ` <span class="bdg five">${cnt('five')} 5s</span>` : ''}</div></div>
+    </div>
+  </div>`;
+}
+
+function renderGrid(tl, music) {
+  const cellMap = [];
+  tl.placements.forEach(pl => pl.counts.forEach(x => { cellMap[x.g] = { pl, c: x.c }; }));
+  const sf = state.settings.showFives;
+  const lastUsed = Math.max(tl.endG, state.song.reduce((a, s) => a + s.len, 0));
+  const hasBreak = state.song.some(s => s.type === 'break');
+  let html = `<h2>Timeline</h2>
+  <div class="legend">
+    <span class="lg-h">Music:</span>
+    <span>${miniCell('m-phrase', 'PC')}Phrase change</span>
+    <span>${miniCell('m-small1', '1')}Small 1</span>
+    ${hasBreak ? `<span>${miniCell('m-break', 'BRK')}Break</span>` : ''}
+    ${sf ? `<span>${miniCell('m-five', '5')}5</span>` : ''}
+    <span>${miniCell('up', '2')}Up beat (even); odd beats are down beats</span>
+  </div>
+  <div class="legend">
+    <span class="lg-h">Pattern:</span>
+    <span><u style="text-decoration:underline dotted 2px;text-underline-offset:3px">3</u> Potential Hit Points of Pattern</span>
+    <span class="lg-rib"><span class="rsample">${ribbon('phrase')}</span>Hit on phrase change</span>
+    <span class="lg-rib"><span class="rsample">${ribbon('small1')}</span>Hit on small 1</span>
+    ${hasBreak ? `<span class="lg-rib"><span class="rsample">${ribbon('break')}</span>Hit on break</span>` : ''}
+    ${sf ? `<span class="lg-rib"><span class="rsample">${ribbon('five')}</span>Hit on 5</span>` : ''}
+    <span><b>R&amp;G</b> rock count</span>
+  </div>`;
+  music.sections.forEach(sec => {
+    if (sec.start >= lastUsed + 1 && sec.virtual) return;
+    html += `<div class="sec-h ${sec.virtual ? 'virtual' : ''}">${esc(sec.name)} <span class="muted">counts ${sec.start + 1}–${sec.start + sec.len}${sec.virtual ? ' · beyond song' : ''}</span></div>`;
+    for (let r = 0; r < sec.len; r += 8) {
+      const rowLen = Math.min(8, sec.len - r);
+      html += `<div class="row"><div class="rlab"><b>8-ct ${r / 8 + 1}</b><span>${sec.start + r + 1}–${sec.start + r + rowLen}</span></div>`;
+      for (let k = 0; k < 8; k++) {
+        if (k >= rowLen) { html += `<div></div>`; continue; }
+        const g = sec.start + r + k; const m = music.counts[g]; const cm = cellMap[g];
+        const mt = m.target === 'five' ? (sf ? 'five' : null) : m.target;
+        const cls = ['cell']; let style = ''; let inner = '';
+        if (m.virtual) cls.push('virtual');
+        const feel = beatFeel(m); cls.push(feel);
+        if (mt) cls.push('m-' + mt);
+        const mbl = m.target === 'phrase' ? 'PC' : m.target === 'break' ? 'BRK' : m.beat;
+        inner += `<span class="mb">${mbl}</span>`;
+        let title = `Count ${g + 1} · ${m.name} · 8-ct ${m.eight} · beat ${m.beat} (${feel})${mt ? ' · ' + TARGET_LABEL[mt] : ''}`;
+        if (cm) {
+          const { pl, c } = cm; const p = pl.p;
+          cls.push('pat');
+          style = `--c:${p.color};--cbg:${hexA(p.color, .22)};--cb:${hexA(p.color, .45)}`;
+          if (c === pl.first) cls.push('pstart');
+          if (ui.sel && ui.sel !== pl.uid) cls.push('dim');
+          inner += `<span class="pc ${c > p.len ? 'ext' : ''}">${c}</span>`;
+          if (c === pl.first) inner += `<span class="nm">${esc(p.name)}</span>`;
+          if (pl.item.rg && c === pl.last) inner += `<span class="tag">R&amp;G</span>`;
+          title += `\n${p.name} (#${pl.idx + 1}) count ${c}`;
+          if (p.hits.includes(c)) {
+            const t = targetOf(m, sf);
+            cls.push('hit');
+            if (t) { cls.push('hit-' + t); inner += ribbon(t); title += ` → HIT ${TARGET_LABEL[t]}`; }
+            else title += ' → potential hit point (no target here)';
+          }
+        }
+        if (metro.playing && metro.curG === g) cls.push('now');
+        if (ci.target === g) cls.push('ci-target');
+        html += `<div class="${cls.join(' ')}" style="${style}" title="${esc(title)}" data-g="${g}" data-feel="${feel}" ${cm ? `data-a="it-sel" data-uid="${cm.pl.uid}"` : ''}>${inner}</div>`;
+      }
+      html += `</div>`;
+    }
+  });
+  return html;
+}
+
+function renderHits(tl, music) {
+  const sf = state.settings.showFives;
+  const rows = [];
+  tl.placements.forEach(pl => pl.hits.forEach(h => {
+    const m = h.g != null ? music.counts[h.g] : null;
+    const t = m ? targetOf(m, sf) : null;
+    if (state.settings.onlyTargets && !t) return;
+    rows.push(`<tr class="${t ? '' : 'miss'}">
+      <td><span class="dot" style="--c:${pl.p.color}"></span>#${pl.idx + 1} ${esc(pl.p.name)}</td>
+      <td>${h.c}</td>
+      <td>${h.skipped ? '<span class="bdg skip">skipped (R&G)</span>' : 'count ' + (h.g + 1)}</td>
+      <td>${m ? posText(m) : ''}</td>
+      <td>${t ? `<span class="bdg ${t}">★ ${TARGET_LABEL[t]}</span>` : (h.skipped ? '' : '<span class="bdg none">–</span>')}</td>
+    </tr>`);
+  }));
+  return `<h2>Hit points <span class="grow"></span><label class="chk small"><input type="checkbox" data-a="set-only" ${state.settings.onlyTargets ? 'checked' : ''}> only show hits on targets</label></h2>
+    ${rows.length ? `<table class="hits"><thead><tr><th>Pattern</th><th>Hit on</th><th>Song count</th><th>Position</th><th>Result</th></tr></thead><tbody>${rows.join('')}</tbody></table>` : '<div class="muted small">No hit points yet.</div>'}`;
+}
+
+
+/* ---------- METRONOME ----------
+   Web Audio "lookahead" scheduler: a timer schedules clicks slightly ahead on the
+   audio clock (sample-accurate timing); requestAnimationFrame moves the highlight
+   when each scheduled click is actually heard. */
+const CLICK = {
+  phrase: { freq: 1760, gain: 1.0, dur: 0.07 },  // A6: phrase change
+  break:  { freq: 1760, gain: 1.0, dur: 0.07 },  // A6: break
+  small1: { freq: 1319, gain: 0.85, dur: 0.06 }, // E6: small 1
+  five:   { freq: 1047, gain: 0.6, dur: 0.045 }, // C6: 5 (optional)
+  beat:   { freq: 880,  gain: 0.45, dur: 0.04 }  // A5: other beats
+};
+const LOOKAHEAD = 0.12, TICK_MS = 25;
+const metro = { ctx: null, master: null, bus: null, playing: false, timer: null, raf: null, g: 0, nextTime: 0, queue: [], curG: -1, endAt: null, range: null, taps: [], noise: null };
+
+function metroCalc() {
+  const seq = curSeq(); const tl = computeTimeline(seq, patMap());
+  const music = buildMusic(state.song, tl.endG);
+  const songLen = state.song.reduce((s, x) => s + x.len, 0);
+  return { seq, tl, music, songLen };
+}
+function hitAt(tl, g) {
+  for (const pl of tl.placements) for (const h of pl.hits) if (h.g === g) return true;
+  return false;
+}
+function ensureAudio() {
+  if (metro.ctx) return metro.ctx;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) { toast('Audio is not supported in this browser'); return null; }
+  metro.ctx = new AC();
+  metro.master = metro.ctx.createGain();
+  metro.master.gain.value = state.settings.volume;
+  metro.master.connect(metro.ctx.destination);
+  const len = Math.floor(metro.ctx.sampleRate * 0.05);
+  metro.noise = metro.ctx.createBuffer(1, len, metro.ctx.sampleRate);
+  const d = metro.noise.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+  return metro.ctx;
+}
+function playClick(kind, t) {
+  const c = CLICK[kind] || CLICK.beat; const ctx = metro.ctx;
+  const osc = ctx.createOscillator(); const g = ctx.createGain();
+  osc.type = 'sine'; osc.frequency.setValueAtTime(c.freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(c.gain, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + c.dur);
+  osc.connect(g); g.connect(metro.bus);
+  osc.start(t); osc.stop(t + c.dur + 0.02);
+}
+// Count-in sound: a short wood-block/cowbell tone, clearly different from the metronome clicks.
+// The 8 is a little higher and louder, like a teacher leaning into "eight".
+function playCountIn(n, t) {
+  const ctx = metro.ctx; const f = n === 8 ? 980 : 760;
+  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f * 1.25; bp.Q.value = 2.5;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(n === 8 ? 1.0 : 0.8, t + 0.003);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+  [1, 1.48].forEach(mult => {
+    const o = ctx.createOscillator(); o.type = 'square';
+    o.frequency.setValueAtTime(f * mult, t);
+    o.connect(bp); o.start(t); o.stop(t + 0.13);
+  });
+  bp.connect(g); g.connect(metro.bus);
+}
+function playHit(t) {
+  const ctx = metro.ctx; const src = ctx.createBufferSource(); src.buffer = metro.noise;
+  const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2200; f.Q.value = 0.9;
+  const g = ctx.createGain(); g.gain.value = 0.9;
+  src.connect(f); f.connect(g); g.connect(metro.bus); src.start(t);
+}
+function metroSchedule() {
+  const ctx = metro.ctx; if (!ctx || !metro.playing) return;
+  const { seq, tl, music, songLen } = metroCalc();
+  // Re-read the range so edits during playback (patterns, song, mode) take effect.
+  const live = playRange(state.settings.playMode, music, tl, seq, songLen, null);
+  metro.range.start = live.start; metro.range.end = live.end;
+  if (metro.g >= live.end) metro.g = live.start; // counts before start are allowed (lead-in after a seek)
+  while (metro.endAt == null && metro.nextTime < ctx.currentTime + LOOKAHEAD) {
+    const g = metro.g; const entry = music.counts[g];
+    playClick(clickKind(entry, state.settings.accentFives), metro.nextTime);
+    if (state.settings.hitSound && hitAt(tl, g)) playHit(metro.nextTime);
+    metro.queue.push({ g, t: metro.nextTime });
+    metro.nextTime += 60 / state.settings.bpm;
+    metro.g++;
+    const r = metro.range;
+    if (metro.g >= r.end) {
+      if (state.settings.loop) metro.g = r.start;
+      else metro.endAt = metro.nextTime;
+    }
+  }
+}
+function metroFrame() {
+  if (!metro.playing) return;
+  const now = metro.ctx.currentTime; let moved = false;
+  while (metro.queue.length && metro.queue[0].t <= now) {
+    metro.curG = metro.queue.shift().g; moved = true;
+  }
+  if (moved) applyNow(true);
+  if (metro.endAt != null && now >= metro.endAt) { metroStop(); return; }
+  metro.raf = requestAnimationFrame(metroFrame);
+}
+/* Every click goes through the current "bus". Swapping the bus silences clicks that were
+   already scheduled ahead (lookahead) but not heard yet, so seeking and stopping are instant. */
+function newBus() {
+  const ctx = metro.ctx; const old = metro.bus;
+  if (old) {
+    try { old.gain.cancelScheduledValues(ctx.currentTime); old.gain.setTargetAtTime(0, ctx.currentTime, 0.004); } catch (e) {}
+    setTimeout(() => { try { old.disconnect(); } catch (e) {} }, 80);
+  }
+  metro.bus = ctx.createGain(); metro.bus.gain.value = 1; metro.bus.connect(metro.master);
+}
+// Jump playback to song count g (0-based) right away. Returns true if it jumped.
+function metroSeek(g) {
+  if (!metro.playing || !metro.ctx) return false;
+  const { seq, tl, music, songLen } = metroCalc();
+  const r = playRange(state.settings.playMode, music, tl, seq, songLen, null);
+  const target = seekTarget(r, g);
+  if (target == null) { toast('That beat is after the end of the sequence. Switch to "Song" to play it.'); return false; }
+  unlockAudio();
+  newBus();
+  metro.range = r; metro.g = target; metro.queue = []; metro.endAt = null;
+  metro.nextTime = metro.ctx.currentTime + 0.015;
+  metro.curG = target; applyNow(false); // highlight right away, the click follows ~15 ms later
+  metroSchedule();
+  return true;
+}
+function metroStart(opts = {}) {
+  const ctx = ensureAudio(); if (!ctx) return;
+  if (ctx.state === 'suspended') ctx.resume();
+  const { seq, tl, music, songLen } = metroCalc();
+  let fromG = null;
+  if (ui.sel) { const pl = tl.placements.find(p => p.uid === ui.sel); if (pl) fromG = pl.start; }
+  metro.range = playRange(state.settings.playMode, music, tl, seq, songLen, fromG);
+  metro.g = metro.range.first; metro.queue = []; metro.endAt = null; metro.curG = -1;
+  // A count-in passes the exact start (may be a lead-in before the sequence start in Sequence mode).
+  if (opts.fromG != null && opts.fromG >= 0 && opts.fromG < metro.range.end) metro.g = opts.fromG;
+  if (countInActive()) resetCountIn(false, true); // e.g. Space pressed in the middle of a count-in
+  // immediate: the count-in's "1" tap must sound right away, on the press
+  metro.nextTime = ctx.currentTime + (opts.immediate ? 0.003 : 0.08);
+  newBus();
+  metro.playing = true;
+  setPlayingClass(true);
+  metroSchedule();
+  metro.timer = setInterval(metroSchedule, TICK_MS);
+  metro.raf = requestAnimationFrame(metroFrame);
+  render();
+}
+function setPlayingClass(on) {
+  const b = document.body; if (b && b.classList) b.classList.toggle('metro-playing', on);
+}
+function metroStop() {
+  metro.playing = false;
+  setPlayingClass(false);
+  if (metro.ctx && metro.bus) newBus(); // silence clicks scheduled ahead
+  clearInterval(metro.timer); cancelAnimationFrame(metro.raf);
+  metro.timer = null; metro.queue = []; metro.endAt = null; metro.curG = -1;
+  render();
+}
+function unlockAudio() {
+  if (metro.ctx && metro.ctx.state === 'suspended') { try { metro.ctx.resume(); } catch (e) {} }
+}
+function metroRestart() { metroStop(); metroStart(); }
+function metroToggle() { if (metro.playing) metroStop(); else metroStart(); }
+/* ---------- TAPPED COUNT-IN ----------
+   The Count-in button combines Tap and Play: the user taps "5, 6, 7, 8, 1" on the beat
+   (like a dance teacher counting in). Every tap sounds a wood block right away; the
+   5 taps set the tempo, and the 5th tap (the "1") starts playback on that 1 at the new tempo. */
+const ci = { taps: [], target: -1, timer: null };
+function countInActive() { return ci.taps.length > 0; }
+function countInStart() {
+  const { seq, tl, music, songLen } = metroCalc();
+  let fromG = null;
+  if (ui.sel) { const pl = tl.placements.find(p => p.uid === ui.sel); if (pl) fromG = pl.start; }
+  const r = playRange(state.settings.playMode, music, tl, seq, songLen, fromG);
+  return countInTarget(music, r.first); // always lead into a 1
+}
+function metroCountIn(at) {
+  const now = at != null ? at : performance.now();
+  const ctx = ensureAudio(); if (!ctx) return;
+  unlockAudio();
+  const last = ci.taps[ci.taps.length - 1];
+  if (last != null && now - last < COUNT_IN_MIN_GAP_MS) return;          // bounce / double press
+  if (last != null && now - last > COUNT_IN_TIMEOUT_MS) resetCountIn(false, true); // too slow: start over
+  const first = !ci.taps.length;
+  if (first) {
+    if (metro.playing) metroStop();
+    if (!metro.bus) newBus();
+    ci.target = countInStart();
+  }
+  ci.taps.push(now);
+  const n = COUNT_IN_TAPS[ci.taps.length - 1];
+  clearTimeout(ci.timer);
+  if (ci.taps.length < COUNT_IN_TAPS.length) {
+    playCountIn(n, ctx.currentTime + 0.002);
+    showCountIn(n, false);
+    ci.timer = setTimeout(() => { if (countInActive()) resetCountIn(true); }, COUNT_IN_TIMEOUT_MS);
+    if (first) {
+      render();
+      if (state.settings.follow) scrollCellIntoView(document.querySelector(`.cell[data-g="${ci.target}"]`));
+    } else updateCountInUi();
+    return;
+  }
+  // 5th tap = the "1": set the measured tempo and start playing on this 1, right now.
+  const bpm = clampBpm(countInBpm(ci.taps));
+  const target = ci.target;
+  setBpm(bpm);
+  metroStart({ fromG: target, immediate: true });
+  showCountIn(1, true);
+  toast(`Tempo ${bpm} BPM`);
+}
+function resetCountIn(timedOut, silent) {
+  clearTimeout(ci.timer); ci.timer = null;
+  const was = countInActive();
+  ci.taps = []; ci.target = -1;
+  hideCountIn();
+  if (timedOut) toast('Count-in reset: tap 5, 6, 7, 8, 1 on the beat');
+  if (was && !silent) render();
+}
+function updateCountInUi() {
+  const k = ci.taps.length;
+  document.querySelectorAll('.countin [data-i]').forEach(s => {
+    const i = +s.dataset.i;
+    s.classList.toggle('done', i < k - 1);
+    s.classList.toggle('cur', i === k - 1);
+  });
+  const pos = document.getElementById('mPos');
+  if (pos && k) {
+    const tm = metroCalc().music.counts[ci.target];
+    const est = k >= 2 ? clampBpm(countInBpm(ci.taps)) : null;
+    pos.innerHTML = `<b>Count-in</b> ${COUNT_IN_TAPS.map((n, i) => i < k ? `<b class="ci-n on">${n}</b>` : `<span class="ci-n">${n}</span>`).join(' ')}`
+      + ` · ${est ? `≈ <b>${est}</b> BPM` : 'tap on the beat'}`
+      + (tm ? ` · 1 at count ${ci.target + 1} · ${esc(tm.name)} · 8-ct ${tm.eight}` : '');
+  }
+}
+
+/* Big count-in number next to the Play button. Lives outside #app so re-renders don't reset it. */
+function countInEl() {
+  let el = document.getElementById('ciPop');
+  if (!el && document.body && document.createElement) {
+    el = document.createElement('div'); el.id = 'ciPop'; el.className = 'ci-pop'; el.setAttribute && el.setAttribute('aria-live', 'assertive');
+    if (document.body.appendChild) document.body.appendChild(el);
+  }
+  return el;
+}
+function showCountIn(n, go) {
+  const el = countInEl();
+  if (el && el.classList) {
+    el.textContent = String(n);
+    el.className = 'ci-pop';
+    void el.offsetWidth; // restart the CSS animation
+    el.className = 'ci-pop show' + (go ? ' go' : '');
+  }
+}
+function hideCountIn() {
+  const el = document.getElementById('ciPop'); if (el) el.className = 'ci-pop';
+}
+function setBpm(v) {
+  state.settings.bpm = clampBpm(v); persist();
+  const n = document.getElementById('mBpmNum'), r = document.getElementById('mBpmRange');
+  if (n) n.value = state.settings.bpm; if (r) r.value = state.settings.bpm;
+}
+function tapTempo() {
+  const now = performance.now();
+  metro.taps = metro.taps.filter(t => now - t < 2500); metro.taps.push(now);
+  if (metro.taps.length >= 2) {
+    const ivs = metro.taps.slice(1).map((t, i) => t - metro.taps[i]);
+    setBpm(60000 / (ivs.reduce((s, x) => s + x, 0) / ivs.length));
+  }
+  const b = document.querySelector('[data-a="m-tap"]'); if (b) b.textContent = metro.taps.length >= 2 ? `Tap (${metro.taps.length})` : 'Tap';
+}
+
+// Moves the playhead without re-rendering the page.
+function applyNow(scroll) {
+  document.querySelectorAll('.cell.now').forEach(el => el.classList.remove('now'));
+  document.querySelectorAll('.chip.playing').forEach(el => el.classList.remove('playing'));
+  const pos = document.getElementById('mPos');
+  if (!metro.playing || metro.curG < 0) { if (pos) pos.innerHTML = metro.playing ? 'Starting…' : ''; return; }
+  const g = metro.curG;
+  const cell = document.querySelector(`.cell[data-g="${g}"]`);
+  if (cell) cell.classList.add('now');
+  const { tl, music } = metroCalc();
+  const m = music.counts[g];
+  const pl = tl.placements.find(p => p.counts.some(x => x.g === g));
+  const c = pl ? pl.counts.find(x => x.g === g).c : null;
+  if (pl) { const chip = document.querySelector(`.chip[data-uid="${pl.uid}"]`); if (chip) chip.classList.add('playing'); }
+  if (pos && m) {
+    const t = m.target === 'phrase' ? '<span class="bdg phrase">Phrase change</span>' : m.target === 'break' ? '<span class="bdg break">Break</span>' : m.target === 'small1' ? '<span class="bdg small1">Small 1</span>' : '';
+    const hit = pl && pl.p.hits.includes(c);
+    pos.innerHTML = `<b>Count ${g + 1}</b> · ${esc(m.name)} · 8-ct ${m.eight} · <b class="mbeat">${m.beat}</b> <span class="feel ${beatFeel(m)}">${beatFeel(m)}</span> ${t}${pl ? ` · <span class="dot" style="--c:${pl.p.color}"></span>${esc(pl.p.name)} <b>${c}</b>${hit ? ' ★' : ''}` : ''}`;
+  }
+  if (scroll && cell && state.settings.follow) scrollCellIntoView(cell);
+}
+function scrollCellIntoView(cell) {
+  if (!cell || !cell.getBoundingClientRect) return;
+  {
+    const r = cell.getBoundingClientRect();
+    const bar = document.querySelector('.transport'); const head = document.querySelector('header');
+    const top = (head ? head.getBoundingClientRect().bottom : 0) + 8;
+    const bottom = (bar ? bar.getBoundingClientRect().top : window.innerHeight) - 8;
+    if (r.top < top || r.bottom > bottom) {
+      window.scrollTo({ top: window.scrollY + r.top - (top + bottom) / 2 + r.height / 2, behavior: 'smooth' });
+    }
+  }
+}
+
+function renderTransport(tl) {
+  const s = state.settings; const selPl = ui.sel ? tl.placements.find(p => p.uid === ui.sel) : null;
+  return `<div class="transport ${metro.playing ? 'is-playing' : ''}">
+    <button class="play ${metro.playing ? 'on' : ''}" data-a="m-play" title="Play / stop (Space)">${metro.playing ? '■ Stop' : (selPl ? `▶ Play from #${selPl.idx + 1}` : '▶ Play')}</button>
+    <button class="countin ${countInActive() ? 'on' : ''}" data-a="m-count" title="Count-in (C): tap 5, 6, 7, 8, 1 on the beat. The taps set the tempo and playback starts on the 1${selPl ? ` of pattern #${selPl.idx + 1}'s 8-count` : ''}. Pause over 2 s = start over, Esc = cancel."><span class="ci-lbl">Count-in</span>${COUNT_IN_TAPS.map((n, i) => `<span data-i="${i}" class="${i < ci.taps.length - 1 ? 'done' : i === ci.taps.length - 1 ? 'cur' : ''}">${n}</span>`).join('')}</button>
+    <div class="tgroup">
+      <button class="sm" data-a="m-bpm-step" data-v="-1" title="-1 BPM">−</button>
+      <input type="range" id="mBpmRange" min="40" max="220" value="${s.bpm}" data-a="m-bpm-range" aria-label="Tempo">
+      <button class="sm" data-a="m-bpm-step" data-v="1" title="+1 BPM">+</button>
+      <input type="number" id="mBpmNum" min="40" max="220" value="${s.bpm}" data-a="m-bpm" aria-label="BPM"><span class="small muted">BPM</span>
+      <button class="sm" data-a="m-tap" title="Tap the beat to set the tempo">Tap</button>
+    </div>
+    <div class="tgroup">
+      <select data-a="m-mode" title="What to play"><option value="song" ${s.playMode === 'song' ? 'selected' : ''}>Song</option><option value="seq" ${s.playMode === 'seq' ? 'selected' : ''}>Sequence</option></select>
+      <label class="chk small"><input type="checkbox" data-a="m-loop" ${s.loop ? 'checked' : ''}>Loop</label>
+      <label class="chk small"><input type="checkbox" data-a="m-follow" ${s.follow ? 'checked' : ''}>Follow</label>
+      <label class="chk small" title="Extra click sound on every pattern hit point"><input type="checkbox" data-a="m-hit" ${s.hitSound ? 'checked' : ''}>Hit sound</label>
+      <label class="chk small" title="Slightly higher click on 5s"><input type="checkbox" data-a="m-five" ${s.accentFives ? 'checked' : ''}>Accent 5s</label>
+      <label class="chk small" title="Volume">🔊<input type="range" min="0" max="1" step="0.05" value="${s.volume}" data-a="m-vol" style="width:80px"></label>
+    </div>
+    <div class="mpos" id="mPos"></div>
+    ${metro.playing ? '<span class="small muted seekhint">Click a beat to jump</span>' : ''}
+  </div>`;
+}
+
+/* ---------- MODALS ---------- */
+function closeModal() { document.getElementById('modal-root').innerHTML = ''; }
+function toast(msg) {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2200);
+}
+
+let edit = null;
+function openPatternEditor(id) {
+  const p = id ? state.patterns.find(x => x.id === id) : null;
+  edit = p ? JSON.parse(JSON.stringify(p)) : { id: null, name: '', len: 6, hits: [3], color: PALETTE[state.patterns.length % PALETTE.length], note: '' };
+  edit.delArm = false;
+  renderEditor();
+}
+function renderEditor() {
+  const e = edit;
+  document.getElementById('modal-root').innerHTML = `<div class="ov" data-a="ov"><div class="modal">
+    <h3>${e.id ? 'Edit pattern' : 'New pattern'}</h3>
+    <div class="f"><label>Name</label><input type="text" id="pName" value="${esc(e.name)}" placeholder="e.g. Left Side Pass with Inside Turn"></div>
+    <div class="f"><label>Length (counts)</label>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+        ${[3, 4, 6, 8, 10, 12].map(n => `<button class="${e.len === n ? 'on' : ''}" data-a="e-len" data-v="${n}">${n}</button>`).join('')}
+        <span class="small muted">or</span><input type="number" id="pLen" min="2" max="32" value="${e.len}" style="width:70px">
+      </div></div>
+    <div class="f"><label>Potential Hit Points: the counts of the pattern that can hit a 1 in the music</label>
+      <div class="hitpick">${Array.from({ length: e.len }, (_, i) => i + 1).map(c => `<button class="${e.hits.includes(c) ? 'on' : ''}" data-a="e-hit" data-v="${c}">${c}</button>`).join('')}</div></div>
+    <div class="f"><label>Color</label><div class="colors">${PALETTE.map(c => `<button style="--c:${c}" class="${e.color === c ? 'on' : ''}" data-a="e-col" data-v="${c}"></button>`).join('')}</div></div>
+    <div class="f"><label>Note (optional)</label><input type="text" id="pNote" value="${esc(e.note)}" placeholder="e.g. great for breaks"></div>
+    <div class="mfoot">
+      ${e.id ? `<button class="danger" data-a="e-del">${e.delArm ? 'Click again: delete everywhere' : 'Delete'}</button>` : ''}
+      <span class="grow"></span>
+      <button data-a="m-close">Cancel</button>
+      <button class="primary" data-a="e-save">Save</button>
+    </div></div></div>`;
+  const ln = document.getElementById('pLen');
+  ln.onchange = () => { syncEditFields(); const v = Math.max(2, Math.min(32, +ln.value || 6)); edit.len = v; edit.hits = edit.hits.filter(h => h <= v); renderEditor(); };
+  setTimeout(() => { const n = document.getElementById('pName'); if (n && !e.id) n.focus(); }, 0);
+}
+function syncEditFields() {
+  const n = document.getElementById('pName'), no = document.getElementById('pNote');
+  if (n) edit.name = n.value; if (no) edit.note = no.value;
+}
+
+function downloadFile(name, content, type) {
+  try {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+    return true;
+  } catch (e) { return false; }
+}
+function exportJSON() { const d = JSON.parse(JSON.stringify(state)); return JSON.stringify(d, null, 2); }
+
+function openExport() {
+  const json = exportJSON();
+  document.getElementById('modal-root').innerHTML = `<div class="ov" data-a="ov"><div class="modal">
+    <h3>Export</h3>
+    <p class="small muted">Download the file. If the download is blocked in this preview, copy the text below and save it as a <code>.json</code> file.</p>
+    <textarea id="expTxt" rows="12" readonly>${esc(json)}</textarea>
+    <div class="mfoot"><button data-a="copy-exp">Copy</button><span class="grow"></span><button data-a="m-close">Close</button><button class="primary" data-a="dl-json">Download .json</button></div>
+  </div></div>`;
+}
+function openImport() {
+  document.getElementById('modal-root').innerHTML = `<div class="ov" data-a="ov"><div class="modal">
+    <h3>Import</h3>
+    <div class="f"><label>From file (.json)</label><input type="file" id="impFile" accept=".json,application/json"></div>
+    <div class="f"><label>…or paste JSON</label><textarea id="impTxt" rows="9" placeholder='{"patterns": [...], ...}'></textarea></div>
+    <div class="f"><label>Mode</label>
+      <label class="chk"><input type="radio" name="impMode" value="replace" checked> Replace everything</label>
+      <label class="chk"><input type="radio" name="impMode" value="merge"> Merge (add patterns &amp; sequences, keep the current song)</label></div>
+    <div class="mfoot"><span class="grow"></span><button data-a="m-close">Cancel</button><button class="primary" data-a="do-import">Import</button></div>
+  </div></div>`;
+  document.getElementById('impFile').onchange = ev => {
+    const f = ev.target.files[0]; if (!f) return;
+    const r = new FileReader(); r.onload = () => { document.getElementById('impTxt').value = r.result; }; r.readAsText(f);
+  };
+}
+function doImport() {
+  const txt = document.getElementById('impTxt').value.trim();
+  const mode = (document.querySelector('input[name=impMode]:checked') || {}).value;
+  let d; try { d = JSON.parse(txt); } catch (e) { toast('Invalid JSON'); return; }
+  if (!validState(d)) { toast('This file is not a planner export'); return; }
+  d = normalize(d);
+  if (mode === 'merge') {
+    const ids = new Set(state.patterns.map(p => p.id));
+    d.patterns.forEach(p => { if (!ids.has(p.id)) state.patterns.push(p); });
+    const sids = new Set(state.sequences.map(s => s.id));
+    d.sequences.forEach(s => { if (sids.has(s.id)) s.id = uid(); state.sequences.push(s); });
+  } else state = d;
+  closeModal(); ui.sel = null; changed(); toast('Imported');
+}
+function saveApp() {
+  const clone = document.documentElement.cloneNode(true);
+  clone.querySelector('#app').innerHTML = '';
+  clone.querySelector('#modal-root').innerHTML = '';
+  clone.querySelectorAll('.toast').forEach(t => t.remove());
+  clone.querySelector('#embedded-data').textContent = JSON.stringify(state).replace(/</g, '\\u003c');
+  const html = '<!doctype html>\n' + clone.outerHTML;
+  if (downloadFile('wcs-musicality-planner.html', html, 'text/html')) { ui.dirty = false; render(); toast('App with data downloaded'); }
+  else toast('Download blocked. Use Export instead');
+}
+
+/* ---------- EVENTS ---------- */
+function findItem(u) { const s = curSeq(); const i = s.items.findIndex(x => x.uid === u); return [s, i]; }
+
+document.addEventListener('click', ev => {
+  // Clicks on beats while playing (or right after a seek) only seek; they don't select patterns.
+  if (ev.target.closest('.cell[data-g]') && (metro.playing || performance.now() - lastSeek < 800)) return;
+  const el = ev.target.closest('[data-a]'); if (!el) return;
+  const a = el.dataset.a; const s = curSeq();
+  if (a !== 'seq-del' && ui.delSeqArm) { ui.delSeqArm = false; }
+  if (a !== 'reset' && ui.resetArm) { ui.resetArm = false; }
+  if (a !== 'seq-clear' && ui.clearArm) { ui.clearArm = false; render(); }
+  switch (a) {
+    case 'tab': ui.tab = el.dataset.v; render(); break;
+    case 'add': s.items.push({ uid: uid(), pid: el.dataset.id, rg: false, ext: 0 }); changed(); break;
+    case 'pat-new': openPatternEditor(null); break;
+    case 'pat-edit': openPatternEditor(el.dataset.id); break;
+    case 'it-sel': { const u = el.dataset.uid; ui.sel = ui.sel === u ? null : u; render(); break; }
+    case 'it-rg': { const [q, i] = findItem(el.dataset.uid); q.items[i].rg = !q.items[i].rg; changed(); break; }
+    case 'it-ext': { const [q, i] = findItem(el.dataset.uid); const it = q.items[i]; it.ext = it.ext >= 4 ? 0 : it.ext + 2; changed(); break; }
+    case 'it-left': case 'it-right': {
+      const [q, i] = findItem(el.dataset.uid); const j = a === 'it-left' ? i - 1 : i + 1;
+      if (j < 0 || j >= q.items.length) break; [q.items[i], q.items[j]] = [q.items[j], q.items[i]]; changed(); break; }
+    case 'it-dup': { const [q, i] = findItem(el.dataset.uid); q.items.splice(i + 1, 0, Object.assign({}, q.items[i], { uid: uid() })); changed(); break; }
+    case 'it-del': { const [q, i] = findItem(el.dataset.uid); q.items.splice(i, 1); if (ui.sel === el.dataset.uid) ui.sel = null; changed(); break; }
+    case 'seq-clear':
+      if (!ui.clearArm) { ui.clearArm = true; render(); break; }
+      ui.clearArm = false; s.items = []; ui.sel = null; changed(); toast('Sequence cleared'); break;
+    case 'seq-new': { const n = { id: uid(), name: 'Sequence ' + (state.sequences.length + 1), start: 1, items: [] }; state.sequences.push(n); state.current = n.id; ui.sel = null; changed(); break; }
+    case 'seq-dup': { const n = JSON.parse(JSON.stringify(s)); n.id = uid(); n.name = s.name + ' (copy)'; n.items.forEach(it => it.uid = uid()); state.sequences.push(n); state.current = n.id; changed(); break; }
+    case 'seq-ren': ui.renaming = true; render(); setTimeout(() => { const i = document.getElementById('renameInp'); if (i) { i.focus(); i.select(); } }, 0); break;
+    case 'ren-ok': { const i = document.getElementById('renameInp'); if (i && i.value.trim()) s.name = i.value.trim(); ui.renaming = false; changed(); break; }
+    case 'seq-del':
+      if (!ui.delSeqArm) { ui.delSeqArm = true; render(); break; }
+      ui.delSeqArm = false;
+      if (state.sequences.length <= 1) { s.items = []; s.name = 'Sequence 1'; }
+      else { state.sequences = state.sequences.filter(x => x.id !== s.id); state.current = state.sequences[0].id; }
+      ui.sel = null; changed(); break;
+    case 'sec-add': state.song.push({ type: el.dataset.v, len: SECTION_TYPES[el.dataset.v].len }); changed(); break;
+    case 'sec-del': if (state.song.length > 1) { state.song.splice(+el.dataset.i, 1); changed(); } break;
+    case 'sec-up': case 'sec-down': {
+      const i = +el.dataset.i, j = a === 'sec-up' ? i - 1 : i + 1;
+      if (j < 0 || j >= state.song.length) break; [state.song[i], state.song[j]] = [state.song[j], state.song[i]]; changed(); break; }
+    case 'sec-preset': {
+      const v = el.dataset.v; const ph = () => ({ type: 'phrase', len: 32 });
+      state.song = v === '4' ? [ph(), ph(), ph(), ph()] : v === '8' ? Array.from({ length: 8 }, ph)
+        : [ph(), ph(), { type: 'extra8', len: 8 }, ph(), { type: 'break', len: 8 }, ph(), ph()];
+      changed(); break; }
+    case 'reset':
+      if (!ui.resetArm) { ui.resetArm = true; render(); break; }
+      ui.resetArm = false; state = defaultState(); ui.sel = null; changed(); toast('Reset to defaults'); break;
+    case 'm-play': case 'm-tap': case 'm-count':
+      // Pointer presses are handled on pointerdown (see PRESS_ACTIONS). Only keyboard
+      // activation (Enter/Space on the focused button, ev.detail === 0) gets here.
+      unlockAudio();
+      if (ev.detail > 0 && performance.now() - lastPress < 1500) break;
+      if (a === 'm-play') metroToggle(); else if (a === 'm-count') metroCountIn(); else tapTempo();
+      break;
+    case 'm-bpm-step': setBpm(state.settings.bpm + (+el.dataset.v)); break;
+    case 'import': openImport(); break;
+    case 'export': openExport(); break;
+    case 'saveapp': saveApp(); break;
+    case 'dl-json': if (downloadFile('wcs-musicality.json', exportJSON(), 'application/json')) { ui.dirty = false; render(); toast('Downloaded'); } else toast('Download blocked. Copy the text instead'); break;
+    case 'copy-exp': { const t = document.getElementById('expTxt'); t.select(); try { navigator.clipboard.writeText(t.value).then(() => toast('Copied'), () => { document.execCommand('copy'); toast('Copied'); }); } catch (e) { document.execCommand('copy'); toast('Copied'); } break; }
+    case 'do-import': doImport(); break;
+    case 'm-close': closeModal(); break;
+    case 'ov': if (ev.target === el) closeModal(); break;
+    case 'e-len': syncEditFields(); edit.len = +el.dataset.v; edit.hits = edit.hits.filter(h => h <= edit.len); renderEditor(); break;
+    case 'e-hit': { syncEditFields(); const v = +el.dataset.v; edit.hits = edit.hits.includes(v) ? edit.hits.filter(h => h !== v) : edit.hits.concat(v).sort((a, b) => a - b); renderEditor(); break; }
+    case 'e-col': syncEditFields(); edit.color = el.dataset.v; renderEditor(); break;
+    case 'e-del':
+      if (!edit.delArm) { syncEditFields(); edit.delArm = true; renderEditor(); break; }
+      state.patterns = state.patterns.filter(p => p.id !== edit.id);
+      state.sequences.forEach(q => q.items = q.items.filter(it => it.pid !== edit.id));
+      closeModal(); changed(); break;
+    case 'e-save': {
+      syncEditFields();
+      if (!edit.name.trim()) { toast('Please enter a name'); break; }
+      const obj = { id: edit.id || uid(), name: edit.name.trim(), len: edit.len, hits: edit.hits.slice().sort((a, b) => a - b), color: edit.color, note: edit.note.trim() };
+      if (edit.id) { const i = state.patterns.findIndex(p => p.id === edit.id); state.patterns[i] = obj; } else state.patterns.push(obj);
+      closeModal(); changed(); break; }
+  }
+});
+
+document.addEventListener('change', ev => {
+  const el = ev.target;
+  if (el.id === 'seqSel') { state.current = el.value; ui.sel = null; ui.renaming = false; ui.clearArm = false; render(); return; }
+  const a = el.dataset.a; if (!a) return;
+  if (a === 'seq-start') { curSeq().start = Math.max(1, Math.min(512, +el.value || 1)); changed(); }
+  else if (a === 'sec-type') { const s = state.song[+el.dataset.i]; s.type = el.value; s.len = SECTION_TYPES[el.value].len; changed(); }
+  else if (a === 'sec-len') { state.song[+el.dataset.i].len = Math.max(1, Math.min(128, +el.value || 8)); changed(); }
+  else if (a === 'set-fives') { state.settings.showFives = el.checked; changed(); }
+  else if (a === 'set-only') { state.settings.onlyTargets = el.checked; changed(); }
+  else if (a === 'm-bpm') { setBpm(el.value); }
+  else if (a === 'm-vol') { state.settings.volume = +el.value; persist(); }
+  else if (a === 'm-mode') { state.settings.playMode = el.value; changed(); if (metro.playing) metroRestart(); }
+  else if (a === 'm-loop') { state.settings.loop = el.checked; changed(); }
+  else if (a === 'm-follow') { state.settings.follow = el.checked; changed(); }
+  else if (a === 'm-hit') { state.settings.hitSound = el.checked; changed(); }
+  else if (a === 'm-five') { state.settings.accentFives = el.checked; changed(); }
+});
+/* Play and Tap react on press (pointerdown), not on release, so starting and tapping are
+   in time with the moment the button goes down. */
+const PRESS_ACTIONS = { 'm-play': () => metroToggle(), 'm-count': () => metroCountIn(), 'm-tap': () => tapTempo() };
+let lastPress = 0, lastSeek = 0;
+document.addEventListener('pointerdown', ev => {
+  if (ev.button !== 0) return;
+  // While playing, pressing a beat in the timeline jumps playback there.
+  const cell = metro.playing && ev.target.closest && ev.target.closest('.cell[data-g]');
+  if (cell) { ev.preventDefault(); lastSeek = performance.now(); metroSeek(+cell.dataset.g); return; }
+  const el = ev.target.closest && ev.target.closest('[data-a]');
+  if (!el || !PRESS_ACTIONS[el.dataset.a]) return;
+  lastPress = performance.now();
+  PRESS_ACTIONS[el.dataset.a]();
+});
+// Touch browsers only unlock audio on release, so resume the context there too.
+document.addEventListener('pointerup', unlockAudio);
+document.addEventListener('touchend', unlockAudio, { passive: true });
+
+document.addEventListener('input', ev => {
+  const el = ev.target; const a = el.dataset && el.dataset.a;
+  if (a === 'm-vol') { state.settings.volume = +el.value; if (metro.master) metro.master.gain.value = state.settings.volume; }
+  else if (a === 'm-bpm-range') { state.settings.bpm = clampBpm(el.value); const n = document.getElementById('mBpmNum'); if (n) n.value = state.settings.bpm; }
+});
+document.addEventListener('change', ev => { if (ev.target.dataset && ev.target.dataset.a === 'm-bpm-range') { setBpm(ev.target.value); } });
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape') { closeModal(); if (countInActive()) resetCountIn(false); }
+  if ((ev.code === 'Space' || ev.key === ' ') && !ev.target.closest('input, textarea, select, button, [contenteditable]') && !document.querySelector('#modal-root .ov')) {
+    ev.preventDefault(); metroToggle();
+  }
+  if ((ev.key === 'c' || ev.key === 'C') && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.repeat &&
+      !ev.target.closest('input, textarea, select, [contenteditable]') && !document.querySelector('#modal-root .ov')) {
+    ev.preventDefault(); metroCountIn();
+  }
+  if (ev.key === 'Enter' && ev.target.id === 'renameInp') document.querySelector('[data-a="ren-ok"]').click();
+});
+
+function bindDnD() {
+  document.querySelectorAll('.chip[draggable]').forEach(ch => {
+    ch.addEventListener('dragstart', e => { ui.dragUid = ch.dataset.uid; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', ch.dataset.uid); } catch (x) {} });
+    ch.addEventListener('dragover', e => { e.preventDefault(); ch.classList.add('drag-over'); });
+    ch.addEventListener('dragleave', () => ch.classList.remove('drag-over'));
+    ch.addEventListener('drop', e => {
+      e.preventDefault(); ch.classList.remove('drag-over');
+      const from = ui.dragUid, to = ch.dataset.uid; if (!from || from === to) return;
+      const s = curSeq(); const fi = s.items.findIndex(x => x.uid === from); const [it] = s.items.splice(fi, 1);
+      const ti = s.items.findIndex(x => x.uid === to); s.items.splice(ti, 0, it); ui.dragUid = null; changed();
+    });
+  });
+  const strip = document.getElementById('strip');
+  if (strip) {
+    strip.addEventListener('dragover', e => e.preventDefault());
+    strip.addEventListener('drop', e => {
+      if (e.target !== strip || !ui.dragUid) return;
+      const s = curSeq(); const fi = s.items.findIndex(x => x.uid === ui.dragUid); const [it] = s.items.splice(fi, 1); s.items.push(it); ui.dragUid = null; changed();
+    });
+  }
+}
+window.addEventListener('beforeunload', e => { if (ui.dirty && !storage) { e.preventDefault(); e.returnValue = ''; } });
+
+render();

@@ -1,0 +1,186 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { buildMusic, computeTimeline, targetOf } = require('../src/logic.js');
+
+const PM = {
+  six:   { len: 6, hits: [3] },
+  eight: { len: 8, hits: [3, 5] },
+  ten:   { len: 10, hits: [5, 7] },
+  cut:   { len: 3, hits: [3] }
+};
+let n = 0;
+const item = (pid, rg = false, ext = 0) => ({ uid: 'u' + (n++), pid, rg, ext });
+const repeat = (spec, times) => Array.from({ length: times }, () => spec.map(([p, rg]) => item(p, rg))).flat();
+const counts = (items, start = 1, len = 128) =>
+  computeTimeline({ start, items }, PM).placements.flatMap(p => p.counts.map(c => c.c)).slice(0, len);
+const cycle = (pattern, len = 128) => Array.from({ length: len }, (_, i) => pattern[i % pattern.length]);
+
+// Reference columns taken from the original hand-written counting table.
+test('8C counts 1-8', () => {
+  assert.deepEqual(counts(repeat([['eight']], 16)), cycle([1, 2, 3, 4, 5, 6, 7, 8]));
+});
+
+test('6C 6C 6C 8C 6C fills exactly 32 counts', () => {
+  const items = repeat([['six'], ['six'], ['six'], ['eight'], ['six']], 4);
+  const tl = computeTimeline({ start: 1, items }, PM);
+  assert.equal(tl.endG, 128);
+  assert.deepEqual(counts(items).slice(0, 32),
+    [1,2,3,4,5,6, 1,2,3,4,5,6, 1,2,3,4,5,6, 1,2,3,4,5,6,7,8, 1,2,3,4,5,6]);
+});
+
+test('6C R&G / 6C 6C matches the table (16-count cycle)', () => {
+  const items = repeat([['six', true], ['six'], ['six']], 8);
+  assert.deepEqual(counts(items), cycle([1,2,3,4,5, 2,3,4,5,6, 1,2,3,4,5,6]));
+});
+
+test('8C R&G / 6C R&G / 6C R&G / 6C matches the table (20-count cycle)', () => {
+  const items = repeat([['eight', true], ['six', true], ['six', true], ['six']], 7);
+  assert.deepEqual(counts(items), cycle([1,2,3,4,5,6,7, 2,3,4,5, 2,3,4,5, 2,3,4,5,6]));
+});
+
+test('Rock & Go shortens a sequence by 2 per R&G', () => {
+  const tl = computeTimeline({ start: 1, items: [item('six', true), item('six'), item('six'), item('eight'), item('eight')] }, PM);
+  assert.equal(tl.endG, 32);
+});
+
+test('Extension adds counts beyond the pattern length', () => {
+  const tl = computeTimeline({ start: 1, items: [item('six', false, 2)] }, PM);
+  assert.deepEqual(tl.placements[0].counts.map(c => c.c), [1, 2, 3, 4, 5, 6, 7, 8]);
+});
+
+test('Start offset shifts the whole sequence', () => {
+  const tl = computeTimeline({ start: 5, items: [item('six')] }, PM);
+  assert.equal(tl.placements[0].start, 4);
+  assert.equal(tl.endG, 10);
+});
+
+test('hit points map to song counts; a hit on the skipped 1 is flagged', () => {
+  const pm = { a: { len: 6, hits: [1, 3] }, b: { len: 8, hits: [1, 5] } };
+  const tl = computeTimeline({ start: 1, items: [item('a', true), item('b')] }, pm);
+  assert.deepEqual(tl.placements[0].hits, [{ c: 1, g: 0 }, { c: 3, g: 2 }]);
+  assert.equal(tl.placements[1].hits[0].skipped, true);   // b's 1 skipped after R&G
+  assert.deepEqual(tl.placements[1].hits[1], { c: 5, g: 8 }); // b starts at g=5 on its 2
+});
+
+test('music targets: phrase changes, small 1s, breaks, 5s', () => {
+  const m = buildMusic([{ type: 'phrase', len: 32 }, { type: 'break', len: 8 }, { type: 'phrase', len: 32 }], 0);
+  const t = m.counts.filter(c => c.target && c.target !== 'five').map(c => [c.g + 1, c.target]);
+  assert.deepEqual(t.slice(0, 9), [
+    [1, 'phrase'], [9, 'small1'], [17, 'small1'], [25, 'small1'],
+    [33, 'break'], [41, 'phrase'], [49, 'small1'], [57, 'small1'], [65, 'small1']
+  ]);
+  assert.equal(targetOf(m.counts[4], false), null);
+  assert.equal(targetOf(m.counts[4], true), 'five');
+});
+
+test('song is extended with virtual phrases when the sequence runs long', () => {
+  const m = buildMusic([{ type: 'phrase', len: 32 }], 100);
+  assert.ok(m.counts.length >= 108);
+  assert.equal(m.counts[64].target, 'phrase');
+  assert.equal(m.counts[64].virtual, true);
+});
+
+test('whip hits the phrase change with its 5 after 6-6-6-6 offset by 4', () => {
+  // 6C x4 = 24 counts, then a whip starting at count 29 puts its 5 on count 33 (phrase 2).
+  const items = [item('six'), item('six'), item('six'), item('six'), item('six', false, -2), item('eight')];
+  const tl = computeTimeline({ start: 1, items }, PM);
+  const m = buildMusic([{ type: 'phrase', len: 32 }, { type: 'phrase', len: 32 }], tl.endG);
+  const whip = tl.placements[5];
+  const five = whip.hits.find(h => h.c === 5);
+  assert.equal(m.counts[five.g].target, 'phrase');
+});
+
+test('default demo "Rock & Go: whip on the phrase" hits two small 1s and the phrase change', () => {
+  // Same lengths/hits as the default library in src/app.js.
+  const pm = {
+    sugarPush: { len: 6, hits: [5] }, lsp: { len: 6, hits: [5] }, sugarTuck: { len: 6, hits: [5] },
+    insideTurn: { len: 6, hits: [5] }, freeSpin: { len: 6, hits: [3] }, whip: { len: 8, hits: [5] }
+  };
+  const items = [item('sugarPush', true), item('lsp'), item('sugarTuck'), item('insideTurn'), item('freeSpin'), item('whip')];
+  const tl = computeTimeline({ start: 1, items }, pm);
+  const m = buildMusic([{ type: 'phrase', len: 32 }, { type: 'phrase', len: 32 }], tl.endG);
+  const hits = tl.placements.flatMap(p => p.hits.filter(h => h.g != null)
+    .map(h => [h.g + 1, targetOf(m.counts[h.g], false)])).filter(([, t]) => t);
+  assert.deepEqual(hits, [[9, 'small1'], [25, 'small1'], [33, 'phrase']]);
+});
+
+test('3-count pattern (cutoff) works, including Rock & Go', () => {
+  const pm = { cut: { len: 3, hits: [3] }, six: { len: 6, hits: [] } };
+  assert.deepEqual(counts([item('cut'), item('cut')], 1, 6), [1, 2, 3, 1, 2, 3]);
+  const tl = computeTimeline({ start: 1, items: [item('cut', true), item('six')] }, pm);
+  assert.deepEqual(tl.placements.map(p => p.counts.map(c => c.c)), [[1, 2], [2, 3, 4, 5, 6]]);
+  assert.equal(tl.placements[0].hits[0].skipped, true);
+});
+
+const { clickKind, displayEnd, playRange, beatFeel, seekTarget, COUNT_IN_TAPS, countInBpm, countInTarget } = require('../src/logic.js');
+
+test('tapped count-in: 5, 6, 7, 8, 1 sets the tempo from the taps', () => {
+  assert.deepEqual(COUNT_IN_TAPS, [5, 6, 7, 8, 1]);
+  assert.equal(countInBpm([0, 500, 1000, 1500, 2000]), 120);           // steady 120
+  assert.equal(Math.round(countInBpm([0, 610, 1190, 1800, 2400])), 100); // uneven taps -> average
+  assert.equal(countInBpm([1000]), null);
+  assert.equal(countInBpm([1000, 1000]), null);
+});
+
+test('count-in always leads into the 1 of the 8-count', () => {
+  const m = buildMusic([{ type: 'phrase', len: 32 }, { type: 'break', len: 8 }, { type: 'phrase', len: 32 }], 0);
+  assert.equal(countInTarget(m, 0), 0);    // phrase change stays
+  assert.equal(countInTarget(m, 8), 8);    // small 1 stays
+  assert.equal(countInTarget(m, 12), 8);   // beat 5 -> back to its 1
+  assert.equal(countInTarget(m, 31), 24);  // count 32 -> 1 of the last 8-count
+  assert.equal(countInTarget(m, 35), 32);  // inside the break -> break's 1
+  assert.equal(countInTarget(m, 999), 999); // unknown counts are left alone
+});
+
+test('seek target: any drawn beat in song mode, up to the sequence end in sequence mode', () => {
+  const song = [{ type: 'phrase', len: 32 }, { type: 'phrase', len: 32 }];
+  const seq = { start: 9, items: [item('six'), item('eight')] }; // counts 9-22 -> g 8..21
+  const tl = computeTimeline(seq, PM);
+  const m = buildMusic(song, tl.endG);
+  const songR = playRange('song', m, tl, seq, 64);
+  assert.equal(seekTarget(songR, 0), 0);
+  assert.equal(seekTarget(songR, 63), 63);
+  assert.equal(seekTarget(songR, 64), null);
+  const seqR = playRange('seq', m, tl, seq, 64);
+  assert.equal(seekTarget(seqR, 2), 2);      // lead-in before the sequence start
+  assert.equal(seekTarget(seqR, 21), 21);    // last count of the sequence
+  assert.equal(seekTarget(seqR, 22), null);  // after the end
+  assert.equal(seekTarget(seqR, -1), null);
+  assert.equal(seekTarget(null, 3), null);
+});
+
+test('odd beats are down beats, even beats are up beats', () => {
+  const m = buildMusic([{ type: 'phrase', len: 32 }], 0);
+  assert.deepEqual(m.counts.slice(0, 8).map(beatFeel), ['down', 'up', 'down', 'up', 'down', 'up', 'down', 'up']);
+  assert.equal(beatFeel(m.counts[8]), 'down'); // small 1
+  assert.equal(beatFeel(m.counts[31]), 'up');  // count 32
+});
+
+test('metronome click kinds: every 1 is accented, 5s only on request', () => {
+  const m = buildMusic([{ type: 'phrase', len: 32 }, { type: 'break', len: 8 }], 0);
+  const kinds = [0, 1, 4, 8, 16, 32].map(g => clickKind(m.counts[g], false));
+  assert.deepEqual(kinds, ['phrase', 'beat', 'beat', 'small1', 'small1', 'break']);
+  assert.equal(clickKind(m.counts[4], true), 'five');
+  assert.equal(clickKind(undefined, false), 'beat');
+});
+
+test('play range: song mode covers the drawn timeline, sequence mode the sequence', () => {
+  const song = [{ type: 'phrase', len: 32 }, { type: 'phrase', len: 32 }];
+  const seq = { start: 5, items: [item('six'), item('eight')] };
+  const tl = computeTimeline(seq, PM);
+  const m = buildMusic(song, tl.endG);
+  assert.equal(displayEnd(m, tl.endG, 64), 64);
+  assert.deepEqual(playRange('song', m, tl, seq, 64), { start: 0, end: 64, first: 0 });
+  assert.deepEqual(playRange('seq', m, tl, seq, 64), { start: 4, end: 18, first: 4 });
+  assert.deepEqual(playRange('seq', m, tl, seq, 64, 10), { start: 4, end: 18, first: 10 });
+  assert.equal(playRange('seq', m, tl, seq, 64, 40).first, 4); // outside range -> start
+});
+
+test('play range extends past the song when the sequence is longer', () => {
+  const song = [{ type: 'phrase', len: 32 }];
+  const seq = { start: 1, items: repeat([['eight']], 5) }; // 40 counts
+  const tl = computeTimeline(seq, PM);
+  const m = buildMusic(song, tl.endG);
+  assert.equal(playRange('song', m, tl, seq, 32).end, 64);
+});

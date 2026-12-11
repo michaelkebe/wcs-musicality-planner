@@ -1,0 +1,218 @@
+# AGENTS.md
+
+Guide for AI coding agents (and humans) working on this repo. Read this before changing code.
+
+## What this is
+
+**WCS Musicality Planner**: a static, single-page web app for West Coast Swing dancers. Users build
+sequences of 6-count / 8-count patterns and see which **hit points** (pattern counts such as "the 5 of a whip")
+land on **phrase changes**, **small 1s** (the 1 of an 8-count inside a phrase) and **breaks** in the music.
+
+- Plain HTML/CSS/vanilla JS. **No framework, no bundler, no npm dependencies.** Keep it that way unless the
+  maintainer explicitly asks otherwise.
+- Node ≥ 20 is only used for tests, the build script and the dev server (all Node built-ins).
+- Deployed to GitHub Pages from a version tag.
+
+## Commands
+
+```bash
+npm test           # node --test test/   (must pass before any commit)
+npm run build      # -> dist/index.html (single self-contained file) + dist/wcs-musicality-planner.html
+npm start          # serve src/ at http://localhost:8080 (no build needed)
+npm run preview    # build, then serve dist/
+```
+
+There is no linter or formatter configured. Follow `.editorconfig` (2 spaces, LF, UTF-8, final newline)
+and match the surrounding style.
+
+## Layout
+
+```
+src/index.html     Shell: #app, #modal-root, <script id="embedded-data">, links styles.css/logic.js/app.js
+src/styles.css     All styles (CSS variables at :root)
+src/logic.js       PURE timing logic, shared by the browser and Node tests (no DOM!)
+src/app.js         State, rendering, events, import/export, persistence
+scripts/build.mjs  Inlines CSS + JS into one HTML file and stamps the version
+scripts/serve.mjs  Minimal static file server for local dev
+test/logic.test.js Unit tests for src/logic.js (node:test, CommonJS)
+.github/workflows/ ci.yml (push to main / PRs), release.yml (tags v*.*.*: test, build, Pages deploy, GitHub Release)
+```
+
+`dist/` is build output and is git-ignored. Never edit or commit it.
+
+## Domain model (read carefully, this is the core of the app)
+
+- **Song count `g`**: 0-based index on the music timeline. Shown to users as `g + 1`.
+- **8-count**: 8 consecutive counts. **Phrase** = 32 counts (four 8-counts).
+- **Targets** (`buildMusic` in `logic.js`), per count:
+  - count 1 of a `phrase` / `half` section → `'phrase'` (phrase change)
+  - count 1 of a `break` section → `'break'`
+  - count 1 of an `extra8` section, or any other beat 1 → `'small1'`
+  - beat 5 → `'five'` (only counts as a target when `settings.showFives` is on, see `targetOf`)
+- If the sequence runs past the song, `buildMusic` appends **virtual** 32-count phrases (`virtual: true`).
+- **Down / up beats**: odd beats of an 8-count are down beats, even beats are up beats (`beatFeel`, based on
+  `beat`, not on `g`, so odd-length sections don't flip it). Grid cells get class `down`/`up` and `data-feel`.
+  Up beats are shaded only barely (`.cell.up::before`); keep it subtle, as the maintainer asked.
+  While playing, the current cell and the status line show "down"/"up".
+- **Pattern** has a length `len` (6, 8, 10 …) and counts `1…len`.
+- **Extension** `ext` (0, 2, 4) adds counts `len+1 … len+ext`.
+- **Rock & Go** (`rg: true` on a sequence item): the pattern ends on its last count **minus 1** (rock replaces
+  the anchor), and the **next** pattern starts on its **2** (its 1 is skipped). So each R&G makes the sequence
+  2 counts shorter. This rule is verified against the maintainer's hand-written counting table in the tests.
+  **Do not change it without explicit instruction.**
+- **Hit point**: a pattern count listed in `pattern.hits`. It's a *hit* when the song count where it lands has a
+  target. A hit point can be `skipped` (e.g. the 1 after an R&G), in which case `g` is `null`.
+- `sequence.start` (1-based) moves the whole sequence on the timeline.
+
+### `logic.js` API
+
+```js
+buildMusic(song, minLen)        -> { counts: [{ g, si, name, type, inSec, eight, beat, target, virtual }], sections: [...] }
+computeTimeline(seq, patMap)    -> { placements: [{ idx, uid, p, item, first, last, counts:[{g,c}], hits:[{c,g,skipped?}], start, end }], endG, prevRG }
+targetOf(countEntry, showFives) -> 'phrase' | 'break' | 'small1' | 'five' | null
+beatFeel(countEntry)            -> 'down' (odd beats 1,3,5,7) | 'up' (even beats 2,4,6,8)
+clickKind(countEntry, accentFives) -> 'phrase' | 'break' | 'small1' | 'five' | 'beat'   (metronome sound)
+displayEnd(music, seqEndG, songLen) -> exclusive end of the timeline as drawn in the grid
+playRange(mode, music, tl, seq, songLen, fromG?) -> { start, end, first }   mode: 'song' | 'seq'
+COUNT_IN_TAPS                   -> [5, 6, 7, 8, 1]   (+ COUNT_IN_TIMEOUT_MS 2000, COUNT_IN_MIN_GAP_MS 120)
+countInBpm(times)               -> BPM from tap timestamps (ms), (last - first) / (n - 1); not clamped
+countInTarget(music, g)         -> the 1 of the 8-count containing g (where play starts after a count-in)
+seekTarget(range, g)            -> g or null (where a click on a beat may jump during playback)
+SECTION_TYPES                   -> { phrase, half, extra8, break }
+```
+
+`logic.js` is loaded with a plain `<script>` tag (functions become globals) **and** `require`d by the tests via
+a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax and browser globals.
+
+## App architecture (`app.js`)
+
+- **One global `state`** (persisted) and **one global `ui`** (transient: tab, selection, armed confirmations, drag).
+- **Full re-render**: `render()` rebuilds `#app` via template strings on every change. After *any* state mutation,
+  call **`changed()`**. It marks dirty, persists to localStorage and re-renders. Use `render()` alone for
+  ui-only changes.
+- **Event delegation**: one `click` and one `change` listener on `document`. Interactive elements carry
+  `data-a="<action>"` (plus `data-id`, `data-uid`, `data-i`, `data-v`). To add a feature, add markup with a new
+  `data-a` and a `case` in the `switch`. Don't attach listeners inside render functions, except for drag & drop
+  in `bindDnD()`, which is re-bound after each render.
+- **Always escape user text** with `esc()` when interpolating into HTML (names, notes, sequence names).
+- **Grid cell classes for hit points**: `hit` on every potential hit point (always dotted underline, maintainer's
+  choice; don't make it depend on whether it lands on a target), plus `hit-<target>` when it lands on a target.
+  A hit is shown **only by a shiny gold corner ribbon** (top left, `.ribbon`, text from `RIBBON`: PC / 1 / BRK / 5).
+  While playing, the current cell's ribbon gets a short "winner" animation (pop, shine sweep, gold glow), which is
+  CSS-only and keyed on `body.metro-playing .cell.now`. It must stay play-only and respect `prefers-reduced-motion`.
+  Legend samples are tiny fake cells (`miniCell()` → `.msample`, `.rsample`) that mimic the real grid, not color swatches.
+  Don't recolor the cell for hits (maintainer's choice). The legend has two rows: *Music* (target markers) and
+  *Pattern* (dotted underline, ribbon samples); Break entries only show when the song has a break. UI wording: "Potential Hit Points" (pattern editor) and "Potential Hit Points of Pattern"
+  (timeline legend).
+- **Destructive actions** use a two-click "arm" pattern (`ui.delSeqArm`, `ui.resetArm`, `ui.clearArm`, `edit.delArm`),
+  not `confirm()`. The first click arms (label becomes "Click again to …"), any other click disarms.
+- The pattern editor modal works on a copy in `edit`. Call `syncEditFields()` before re-rendering it so typed text
+  isn't lost.
+
+### Metronome (`app.js`, section `METRONOME`)
+
+- Web Audio **lookahead scheduler**: `setInterval(metroSchedule, 25ms)` schedules clicks up to 120 ms ahead
+  on `AudioContext.currentTime`; `requestAnimationFrame(metroFrame)` pops the queue when a click is heard and
+  calls `applyNow()`. Don't time audio with `setTimeout`, and don't move the playhead from the scheduler.
+- **The playhead must not trigger `render()`**. `applyNow()` only toggles the `.now` class on
+  `.cell[data-g]` and `.playing` on chips, and updates `#mPos`. `render()` calls `applyNow(false)` at the end
+  so the playhead survives re-renders. Keep `data-g` on grid cells.
+- Range, tempo and settings are re-read on every scheduler tick, so edits during playback take effect.
+- `AudioContext` is created lazily inside the Play click (browser autoplay rules, iOS).
+- Sounds are in `CLICK`. Every 1 must stay higher-pitched than regular beats (maintainer requirement).
+- Transport is a fixed bar at the bottom (`renderTransport`). `body` has bottom padding for it.
+- **Seek while playing**: `pointerdown` on `.cell[data-g]` while playing calls `metroSeek(g)` (on press, like
+  Play/Tap). The following `click` is swallowed so it doesn't select a pattern. Stopped: cell clicks select
+  patterns as before. In Sequence mode, beats before the start are a lead-in; after the end they're refused.
+  The scheduler only wraps when `g >= end`, so don't add a `g < start` reset back in, or the lead-in breaks.
+- **Count-in = Tap + Play** (`metroCountIn`, button `m-count`, key C, state in `ci`): the user taps
+  **5, 6, 7, 8, 1** on the beat. Taps 1–4 each sound `playCountIn()` immediately and show the big number
+  (`#ciPop`, outside `#app`); the start cell (`ci.target` = `countInTarget()` of the start point) gets `.ci-target`.
+  The 5th tap (the "1") sets `bpm = clampBpm(countInBpm(taps))` and calls `metroStart({ fromG, immediate: true })`,
+  so the 1 sounds on that press and playback continues at the measured tempo. Nothing is scheduled ahead during
+  the count-in; it is driven by the user's presses. Pause > `COUNT_IN_TIMEOUT_MS` starts over, presses closer than
+  `COUNT_IN_MIN_GAP_MS` are ignored, Esc cancels, Play/Space cancels and plays. First tap stops playback if running.
+  Fires on `pointerdown` like Play/Tap. This is the maintainer's spec; don't turn it back into an automatic count-in.
+- **Audio bus**: all clicks connect to `metro.bus`, not `metro.master`. `newBus()` fades out and disconnects
+  the old bus so already-scheduled lookahead clicks are silenced on seek and stop. Connect new sounds to
+  `metro.bus`.
+- Space toggles play, except when focus is in a form field/button or a modal is open.
+- **Play and Tap fire on `pointerdown`** (`PRESS_ACTIONS`), not on click/release. Tap timing depends on it.
+  The `click` handler only runs them for keyboard activation (`ev.detail === 0`) and otherwise ignores clicks
+  right after a press, so nothing fires twice. Touch browsers only allow audio after a release, so
+  `unlockAudio()` resumes a suspended `AudioContext` on `pointerup`/`touchend`/click. Keep both parts.
+
+### Persisted state shape (also the Import/Export JSON format)
+
+```js
+{
+  version: 1,
+  patterns:  [{ id, name, len, hits: [3, 5], color: '#rrggbb', note }],
+  song:      [{ type: 'phrase' | 'half' | 'extra8' | 'break', len }],
+  sequences: [{ id, name, start, items: [{ uid, pid, rg, ext }] }],   // pid -> patterns[].id
+  current:   '<sequence id>',
+  settings:  { showFives, onlyTargets, bpm, volume, playMode, loop, follow, hitSound, accentFives }
+}
+```
+
+**Backward compatibility matters**: users have exported JSON files and localStorage data.
+- New fields must be optional, with defaults applied in `normalize()`.
+- `validState()` must keep accepting old files.
+- For a breaking change, bump `version`, migrate in `normalize()`, and change `STORAGE_KEY` only if unavoidable.
+
+### Persistence & loading order (`loadInitial`)
+
+1. JSON inside `<script id="embedded-data">` (from files made with "Save app + data"),
+2. localStorage key `STORAGE_KEY` (if storage is available, probed safely),
+3. `defaultState()`: `DEFAULT_PATTERNS` plus two demo sequences.
+
+`DEFAULT_PATTERNS` (top of `app.js`) is curated by the maintainer: names, lengths, hit points and **fixed IDs**.
+Don't change hit points or IDs on your own, since exported files reference the IDs. The demo sequence
+"Rock & Go: whip on the phrase" must keep producing hits on counts 9 (small 1), 25 (small 1) and 33 (phrase change).
+A test in `test/logic.test.js` mirrors it, so update both together.
+
+"Save app + data" clones the live document, so it only works because the build produces **one self-contained
+file**. Don't split the build output into multiple files or load external resources (CDNs, fonts) at runtime.
+The app has to work offline from `file://`.
+
+## Build & versioning
+
+- `build.mjs` replaces `<link rel="stylesheet" href="styles.css">` and the two `<script src=…>` tags in
+  `src/index.html` **exactly**. If you change those tags, update the regexes. The build fails if it doesn't
+  find all 3.
+- Inlined JS must not contain `</script` (the build checks for it).
+- `__APP_VERSION__` in `app.js` is replaced with: `$APP_VERSION` → tag name from `GITHUB_REF_NAME` (on tag
+  builds) → `package.json` version. A leading `v` is stripped. Unbuilt source shows `dev`.
+
+## Releasing (maintainer workflow, don't do this unless asked)
+
+`npm run release:patch|minor|major` (runs `npm version` and pushes the tag) or `git tag vX.Y.Z && git push origin vX.Y.Z`.
+`release.yml` then tests, builds, deploys to `https://<user>.github.io/<repo>/` and creates a GitHub Release with
+the standalone HTML attached. Tags containing `-` (e.g. `v1.3.0-beta.1`) become pre-releases.
+The `github-pages` environment must allow tags `v*` (see README).
+
+## Testing expectations
+
+- Any change to `logic.js` needs tests in `test/logic.test.js`. Existing tests encode musically verified
+  behavior (R&G counting, the 16- and 20-count cycles from the original table, target positions). Don't
+  "fix" a failing reference test by changing its expected values. Fix the code, or ask.
+- UI code has no automated tests. Before finishing, run `npm test && npm run build` and, if you can, open
+  `dist/index.html` and check: metronome play/stop/Space, click-to-seek while playing, playhead and follow, tempo changes while playing,
+  add/reorder/delete patterns, R&G/Ext toggles, song sections, pattern editor,
+  export → import round trip, reload (autosave), "Save app + data" file opens with its data.
+
+## Conventions & guardrails
+
+- UI text is **English**. Use dance terms consistently: *pattern*, *hit point*, *phrase change*, *small 1*,
+  *break*, *Rock & Go (R&G)*, *extension (Ext)*, *8-count*, *anchor*.
+- Keep the app accessible on phones (layout collapses at 900px). Test narrow widths when changing layout.
+- No tracking, analytics or network calls.
+- Small focused commits with clear messages. Update `README.md` (user-facing) and this file (architecture,
+  conventions) when you change behavior or structure.
+- Licensed under MIT (`LICENSE`). Only add dependencies with MIT-compatible licenses, and only after asking.
+
+## Ideas on the roadmap (not implemented)
+
+- **Solver**: suggest pattern combinations (with R&G/Ext) that put a chosen hit point on a chosen target count.
+- Optional spoken/automatic count-in as a separate setting (recorded samples; speechSynthesis timing is too unreliable).
+- **Real music**: load an audio file, tap or detect the beat grid and phrases, play along instead of the metronome.
