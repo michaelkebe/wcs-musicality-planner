@@ -13,13 +13,27 @@ button.on{background:#1d2330;color:#fff;border-color:#1d2330}
 button.sm{padding:2px 7px;font-size:12px;border-radius:6px}
 input,select,textarea{font:inherit;border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:#fff;color:var(--ink)}
 textarea{width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
-header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 16px;background:#1d2330;color:#fff;position:sticky;top:0;z-index:20}
-header h1{font-size:17px;margin:0 12px 0 0;font-weight:650;letter-spacing:.2px}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:#1d2330;color:#fff;position:sticky;top:0;z-index:20}
+header h1{font-size:17px;margin:0 8px 0 0;font-weight:650;letter-spacing:.2px}
 header h1 span{color:#ffd166}
 header .grow{flex:1}
+header .topactions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:auto}
 header button{background:#2c3446;border-color:#3b455c;color:#fff}
 header button:hover{background:#38415a}
 header select,header input{background:#2c3446;border-color:#3b455c;color:#fff}
+header .libgroup{display:flex;align-items:center;gap:3px;background:#252c3d;border:1px solid #3b455c;border-radius:10px;padding:3px 4px 3px 9px}
+header .libgroup .lbl{font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#9aa3b8;margin-right:2px}
+header .libgroup select{max-width:160px;padding:4px 6px}
+header .libgroup button{padding:4px 6px;line-height:1;background:transparent;border-color:transparent}
+header .libgroup button:hover{background:#38415a;border-color:#48546f}
+header .libgroup button.armed{background:#8a2335;border-color:#b23a50}
+@media (max-width:640px){
+  header{padding:8px 10px;gap:8px}
+  header h1{width:100%;margin:0}
+  header .libgroup{flex:1 1 100%;min-width:0}
+  header .libgroup select{flex:1;min-width:0;max-width:none}
+  header .libgroup button{padding:6px 8px;font-size:15px}
+}
 .layout{display:grid;grid-template-columns:320px 1fr;gap:14px;padding:14px;align-items:start}
 @media (max-width:900px){.layout{grid-template-columns:1fr}}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
@@ -48,6 +62,8 @@ header select,header input{background:#2c3446;border-color:#3b455c;color:#fff}
 .bdg.none{background:#eef0f4;color:#7a8296}
 .bdg.skip{background:#eef0f4;color:#9aa1b2;text-decoration:line-through}
 /* song */
+.songname{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.songname .name{font-weight:650}
 .srow{display:flex;gap:6px;align-items:center;margin-bottom:6px}
 .srow select{flex:1}
 .srow input{width:60px}

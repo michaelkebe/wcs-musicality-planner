@@ -4,10 +4,10 @@ Plan **West Coast Swing** pattern sequences and see which hit points land on **p
 
 - Pattern library with name, length (3, 6, 8, 10 …), hit points, color and note (pre-filled, fully editable)
 - Sequences with **Rock & Go** (skip the last count, next pattern starts on its 2) and **extensions** (+2 / +4)
-- Song structure: phrases, half phrases, extra 8s and breaks
+- Song structures: several named songs, each built from phrases, half phrases, extra 8s and breaks
 - Timeline grid (one row = one 8-count); a potential hit point that lands on a phrase change, small 1 or break gets a gold corner ribbon (PC / 1 / BRK) that flashes when the metronome plays it; up beats (even) lightly shaded, down beats (odd) plain
 - **Metronome** with a moving playhead in the grid: higher pitch on every 1 (highest on phrase changes and breaks), tap tempo, loop, follow, optional hit-point sound. **Space** plays and stops it.
-- Autosave in the browser, plus JSON import/export and a standalone offline HTML
+- Autosave in the browser, plus JSON import/export (everything, or one pattern, song structure or sequence at a time) and a standalone offline HTML
 
 Zero runtime dependencies, zero npm dependencies. Plain HTML/CSS/JS.
 
@@ -146,9 +146,15 @@ On phones, turn off silent mode if you hear nothing.
 ## Data & saving
 
 - On the deployed site, everything is **saved automatically** in your browser (localStorage).
-- **Export / Import**: JSON file to back up, move between devices or share with others.
+- The top bar keeps a **Song** menu and a **Sequence** menu: create, duplicate, rename and delete each one
+  next to its picker. All songs and sequences live side by side.
+- **Export all / Import** in the top bar: one JSON file to back up, move between devices or share everything.
+- **Single items**: the ⤓ button on a pattern card, **Export song** in the *Song structure* tab and
+  **Export sequence** next to the sequence save one item as its own JSON file. A sequence file carries the
+  patterns it uses, so it works on another device. Import accepts any of these files: a known pattern is
+  updated, a new one is added, and a sequence brings its missing patterns along.
 - **Save app + data**: downloads a single HTML file with your data inside, which works offline.
-- **Reset**: restores the default patterns and sequences. (Existing browsers keep their saved library, so use Reset to get new defaults after an update.)
+- **Reset**: restores the default patterns, songs and sequences. (Existing browsers keep their saved library, so use Reset to get new defaults after an update.)
 
 ## How the counting works
 

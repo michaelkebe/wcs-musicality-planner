@@ -90,6 +90,8 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
 ## App architecture (`app.js`)
 
 - **One global `state`** (persisted) and **one global `ui`** (transient: tab, selection, armed confirmations, drag).
+  `state.songs` holds the named song structures and `state.currentSong` picks the active one; always read
+  sections through `curSong().sections` (and lengths through `songLen()`), never from a flat `state.song`.
 - **Full re-render**: `render()` rebuilds `#app` via template strings on every change. After *any* state mutation,
   call **`changed()`**. It marks dirty, persists to localStorage and re-renders. Use `render()` alone for
   ui-only changes. `render()` carries over the sidebar's scroll position and the focus of a focused
@@ -150,28 +152,49 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
 
 ```js
 {
-  version: 1,
+  version: 2,
   patterns:  [{ id, name, len, hits: [3, 5], color: '#rrggbb', note }],
-  song:      [{ type: 'phrase' | 'half' | 'extra8' | 'break', len }],
+  songs:     [{ id, name, sections: [{ type: 'phrase' | 'half' | 'extra8' | 'break', len }] }],
   sequences: [{ id, name, start, items: [{ uid, pid, rg, ext }] }],   // pid -> patterns[].id
-  current:   '<sequence id>',
+  current:     '<sequence id>',
+  currentSong: '<song id>',
   settings:  { showFives, onlyTargets, bpm, volume, playMode, loop, follow, hitSound, accentFives }
 }
 ```
 
 **Backward compatibility matters**: users have exported JSON files and localStorage data.
 - New fields must be optional, with defaults applied in `normalize()`.
-- `validState()` must keep accepting old files.
+- `validState()` must keep accepting old files. A v1 file has one flat `song: [...]` array; `normalize()`
+  turns it into `songs: [{ name: 'Song 1', sections }]` and deletes `song`.
 - `normalize()` also validates untrusted input from imported JSON and the embedded data: IDs and item UIDs
   must be safe tokens (they are used in `data-…` attributes), colors must be hex, lengths/start are clamped,
   malformed entries are dropped. A rejected ID is regenerated and the sequence items follow their pattern.
 - For a breaking change, bump `version`, migrate in `normalize()`, and change `STORAGE_KEY` only if unavoidable.
 
+### Single-item export & import
+
+Besides the everything file (`wcs-musicality.json`), each item can be saved on its own:
+
+```js
+{ app: 'wcs-musicality-planner', kind: 'pattern',  version: 2, pattern: { ... } }
+{ app: 'wcs-musicality-planner', kind: 'song',     version: 2, song: { ... } }
+{ app: 'wcs-musicality-planner', kind: 'sequence', version: 2, sequence: { ... },
+  patterns: [ ...patterns used by the sequence... ] }
+```
+
+- `importKind()` detects the four shapes; the same Import dialog accepts all of them.
+- Single items go through `normalize()` too (wrapped in a state-shaped shell), so the hardening applies.
+- Importing a pattern updates the pattern with the same ID, otherwise it is added. A sequence file reuses
+  patterns that already exist (by ID) and adds the missing ones; a sequence or song with a known ID gets a
+  fresh ID. Sequence files are self-contained so they work on another device.
+- Exports open the shared `exportPayload()` preview modal (download or copy), and `ui.exp` holds the
+  filename/payload for the download button.
+
 ### Persistence & loading order (`loadInitial`)
 
 1. JSON inside `<script id="embedded-data">` (from files made with "Save app + data"),
 2. localStorage key `STORAGE_KEY` (if storage is available, probed safely),
-3. `defaultState()`: `DEFAULT_PATTERNS` plus two demo sequences.
+3. `defaultState()`: `DEFAULT_PATTERNS`, one song structure and two demo sequences.
 
 `DEFAULT_PATTERNS` (top of `app.js`) is curated by the maintainer: names, lengths, hit points and **fixed IDs**.
 Don't change hit points or IDs on your own, since exported files reference the IDs. The demo sequence

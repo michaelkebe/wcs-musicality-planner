@@ -44,12 +44,14 @@ function defaultState() {
   const s2 = { id: uid(), name: 'Rock & Go: whip on the phrase', start: 1, items: [
     item('Sugar Push', true), item('Left Side Pass'), item('Sugar Tuck'), item('Inside Turn'), item('Free Spin'), item('Whip')
   ] };
+  const song = { id: uid(), name: 'Song 1', sections: [1, 2, 3, 4].map(() => ({ type: 'phrase', len: 32 })) };
   return {
-    version: 1,
+    version: 2,
     patterns,
-    song: [1, 2, 3, 4].map(() => ({ type: 'phrase', len: 32 })),
+    songs: [song],
     sequences: [s2, s1],
     current: s2.id,
+    currentSong: song.id,
     settings: { showFives: false, onlyTargets: false, bpm: 100, volume: 0.7, playMode: 'song', loop: true, follow: true, hitSound: false, accentFives: false }
   };
 }
@@ -79,7 +81,8 @@ function loadInitial() {
 }
 function validState(d) {
   return !!d && typeof d === 'object' && !Array.isArray(d) &&
-    Array.isArray(d.patterns) && Array.isArray(d.sequences) && Array.isArray(d.song);
+    Array.isArray(d.patterns) && Array.isArray(d.sequences) &&
+    (Array.isArray(d.songs) || Array.isArray(d.song));
 }
 /* Imported JSON is untrusted user data. Ids and uids end up inside data-… attributes and colors
    in inline styles, so normalize() validates them instead of trusting the file: ids must be
@@ -101,6 +104,12 @@ function safeId(v, used) {
   while (used.has(id)) id = uid();
   used.add(id);
   return id;
+}
+function cleanSections(arr) {
+  const out = (Array.isArray(arr) ? arr : [])
+    .filter(s => s && typeof s === 'object' && SECTION_TYPES[s.type])
+    .map(s => ({ type: s.type, len: clampInt(s.len, 1, 128, SECTION_TYPES[s.type].len) }));
+  return out.length ? out : [{ type: 'phrase', len: 32 }];
 }
 function normalize(d) {
   const ds = d.settings && typeof d.settings === 'object' && !Array.isArray(d.settings) ? d.settings : {};
@@ -154,18 +163,30 @@ function normalize(d) {
   });
   if (!d.sequences.length) d.sequences = [{ id: uid(), name: 'Sequence 1', start: 1, items: [] }];
   if (!d.sequences.some(s => s.id === d.current)) d.current = d.sequences[0].id;
-  d.song = d.song.filter(s => s && typeof s === 'object' && SECTION_TYPES[s.type])
-    .map(s => ({ type: s.type, len: clampInt(s.len, 1, 128, SECTION_TYPES[s.type].len) }));
-  if (!d.song.length) d.song = [{ type: 'phrase', len: 32 }];
+  // A song structure is a named list of sections. Files from v1 store one flat `song` array.
+  const rawSongs = Array.isArray(d.songs) ? d.songs
+    : Array.isArray(d.song) ? [{ name: 'Song 1', sections: d.song }] : [];
+  delete d.song;
+  const usedSongIds = new Set();
+  d.songs = rawSongs.filter(s => s && typeof s === 'object' && !Array.isArray(s)).map((s, i) => ({
+    id: safeId(s.id, usedSongIds),
+    name: s.name == null ? 'Song ' + (i + 1) : String(s.name),
+    sections: cleanSections(s.sections)
+  }));
+  if (!d.songs.length) d.songs = [{ id: uid(), name: 'Song 1', sections: [{ type: 'phrase', len: 32 }] }];
+  if (!d.songs.some(s => s.id === d.currentSong)) d.currentSong = d.songs[0].id;
+  d.version = 2;
   return d;
 }
 
 function clampBpm(v) { return Math.max(40, Math.min(220, Math.round(+v || 100))); }
 
 let state = loadInitial();
-let ui = { tab: 'patterns', sel: null, dragUid: null, dirty: false, delSeqArm: false, resetArm: false, clearArm: false };
+let ui = { tab: 'patterns', sel: null, dragUid: null, dirty: false, delSeqArm: false, delSongArm: false, resetArm: false, clearArm: false };
 const patMap = () => Object.fromEntries(state.patterns.map(p => [p.id, p]));
 const curSeq = () => state.sequences.find(s => s.id === state.current);
+const curSong = () => state.songs.find(s => s.id === state.currentSong) || state.songs[0];
+const songLen = () => curSong().sections.reduce((a, s) => a + s.len, 0);
 function changed() { ui.dirty = true; persist(); render(); }
 
 function hexA(hex, a) {
@@ -190,7 +211,7 @@ let renderedTab = null;
 function render() {
   const seq = curSeq(); const pm = patMap();
   const tl = computeTimeline(seq, pm);
-  const music = buildMusic(state.song, tl.endG);
+  const music = buildMusic(curSong().sections, tl.endG);
   const app = document.getElementById('app');
   // render() replaces #app, which would reset the sidebar scroll on every edit (e.g. the song
   // length spinner) and drop focus from the field being edited. Carry both over, but start a
@@ -201,16 +222,29 @@ function render() {
   app.innerHTML = `
   <header>
     <h1>WCS <span>Musicality</span> Planner <small style="font-weight:400;font-size:11px;opacity:.6">${esc(APP_VERSION === 'dev' ? 'dev' : 'v' + APP_VERSION)}</small></h1>
-    <select id="seqSel" title="Sequence">${state.sequences.map(s => `<option value="${s.id}" ${s.id === state.current ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
-    <button data-a="seq-new">+ New</button>
-    <button data-a="seq-dup">Duplicate</button>
-    <button data-a="seq-ren">Rename</button>
-    <button data-a="seq-del">${ui.delSeqArm ? 'Click again to delete' : 'Delete'}</button>
+    <span class="libgroup">
+      <span class="lbl">Song</span>
+      <select id="songSel" title="Song structure">${state.songs.map(s => `<option value="${esc(s.id)}" ${s.id === state.currentSong ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+      <button data-a="song-new" title="New song structure">＋</button>
+      <button data-a="song-dup" title="Duplicate song structure">⧉</button>
+      <button data-a="song-ren" title="Rename song structure">✎</button>
+      <button data-a="song-del" title="Delete song structure" ${ui.delSongArm ? 'class="armed"' : ''}>${ui.delSongArm ? 'Delete?' : '✕'}</button>
+    </span>
+    <span class="libgroup">
+      <span class="lbl">Sequence</span>
+      <select id="seqSel" title="Sequence">${state.sequences.map(s => `<option value="${esc(s.id)}" ${s.id === state.current ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+      <button data-a="seq-new" title="New sequence">＋</button>
+      <button data-a="seq-dup" title="Duplicate sequence">⧉</button>
+      <button data-a="seq-ren" title="Rename sequence">✎</button>
+      <button data-a="seq-del" title="Delete sequence" ${ui.delSeqArm ? 'class="armed"' : ''}>${ui.delSeqArm ? 'Delete?' : '✕'}</button>
+    </span>
     <span class="grow"></span>
-    <button data-a="reset" title="Restore the default patterns and sequences">${ui.resetArm ? 'Click again to reset' : 'Reset'}</button>
-    <button data-a="import">Import</button>
-    <button data-a="export">Export${ui.dirty ? ' •' : ''}</button>
-    <button data-a="saveapp" title="Download this app with all your data baked in">Save app + data</button>
+    <span class="topactions">
+      <button data-a="reset" title="Restore the default patterns, songs and sequences">${ui.resetArm ? 'Click again to reset' : 'Reset'}</button>
+      <button data-a="import">Import</button>
+      <button data-a="export" title="Download everything as one JSON file">Export all${ui.dirty ? ' •' : ''}</button>
+      <button data-a="saveapp" title="Download this app with all your data baked in">Save app + data</button>
+    </span>
   </header>
   <div class="layout">
     <aside class="panel side">
@@ -253,26 +287,32 @@ function renderLibrary(tl, music) {
   ${state.patterns.map(p => {
     const nf = nextFit(p, tl, music);
     return `<div class="pcard" style="--c:${p.color}">
-      <div class="body" data-a="add" data-id="${p.id}">
+      <div class="body" data-a="add" data-id="${esc(p.id)}">
         <div class="name">${esc(p.name)}</div>
         <div class="meta">${p.len}C · hits on ${p.hits.length ? p.hits.join(', ') : '—'}</div>
         ${p.note ? `<div class="note">${esc(p.note)}</div>` : ''}
         <div class="badges">${nf.map(x => `<span class="bdg ${x.t}" title="Pattern count ${x.h}">${x.h} → ${x.t === 'none' ? '–' : x.t === 'skip' ? 'skipped' : TARGET_LABEL[x.t]}</span>`).join('')}</div>
       </div>
       <div class="acts">
-        <button class="sm" data-a="add" data-id="${p.id}" title="Add">＋</button>
-        <button class="sm" data-a="pat-edit" data-id="${p.id}" title="Edit">✎</button>
+        <button class="sm" data-a="add" data-id="${esc(p.id)}" title="Add">＋</button>
+        <button class="sm" data-a="pat-edit" data-id="${esc(p.id)}" title="Edit">✎</button>
+        <button class="sm" data-a="pat-exp" data-id="${esc(p.id)}" title="Export pattern">⤓</button>
       </div>
     </div>`;
   }).join('')}`;
 }
 
 function renderSong() {
-  const total = state.song.reduce((a, s) => a + s.len, 0);
+  const song = curSong();
+  const total = song.sections.reduce((a, s) => a + s.len, 0);
   return `
   <h2>Song structure <span class="grow"></span><span class="small muted">${total} counts</span></h2>
+  <div class="songname">
+    <span class="name">${esc(song.name)}</span>
+    <button class="sm" data-a="song-exp" title="Download this song structure as a JSON file">Export song</button>
+  </div>
   <div class="small muted" style="margin-bottom:8px">Build the song from sections. Count 1 of a phrase is a <b>phrase change</b>, count 1 of a break is a <b>break</b>, and every other 1 of an 8-count is a <b>small 1</b>. The song keeps going with 32-count phrases if your sequence runs past the end.</div>
-  ${state.song.map((s, i) => `
+  ${song.sections.map((s, i) => `
     <div class="srow">
       <span class="small muted" style="width:18px">${i + 1}</span>
       <select data-a="sec-type" data-i="${i}">${Object.entries(SECTION_TYPES).map(([k, v]) => `<option value="${k}" ${k === s.type ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
@@ -293,6 +333,7 @@ function renderSong() {
     <button class="sm" data-a="sec-preset" data-v="8">8 phrases</button>
     <button class="sm" data-a="sec-preset" data-v="mix">Phrases + break</button>
   </div>
+  ${ui.songRenaming ? `<div class="songname" style="margin-top:10px"><input id="songRenameInp" type="text" value="${esc(song.name)}" style="flex:1"><button class="sm primary" data-a="song-ren-ok">OK</button><button class="sm" data-a="song-ren-cancel">Cancel</button></div>` : ''}
   <hr style="border:none;border-top:1px solid var(--line);margin:14px 0">
   <label class="chk"><input type="checkbox" data-a="set-fives" ${state.settings.showFives ? 'checked' : ''}> Count 5s as targets</label>`;
 }
@@ -309,7 +350,7 @@ function renderHelp() {
   <p><b>Jump while playing:</b> while the metronome runs, click any beat in the timeline and playback continues from that beat right away. In <i>Sequence</i> mode you can also click before the sequence start (lead-in).</p>
   <p><b>Down / up beats:</b> odd beats (1, 3, 5, 7) are down beats, even beats (2, 4, 6, 8) are up beats. Up beats are shaded very lightly in the grid, and while playing you see "down" or "up" next to the count.</p>
   <p><b>Metronome</b> (bar at the bottom): <b>Space</b> starts and stops it. Every <b>1</b> has a higher pitch, and phrase changes and breaks are highest. The current count is highlighted in the grid. If a pattern is selected, playback starts at that pattern. <b>Tap</b> sets the tempo from your taps. Mode <i>Song</i> plays the whole timeline, <i>Sequence</i> only your sequence.</p>
-  <p><b>Saving:</b> ${storage ? 'your work is saved automatically in this browser.' : 'this browser does not allow local storage, so changes are lost on reload.'} Use <b>Export</b> (JSON file) to back up or share, <b>Import</b> to load a file, or <b>Save app + data</b> for an offline HTML file with your data inside.</p>
+  <p><b>Saving:</b> ${storage ? 'your work is saved automatically in this browser.' : 'this browser does not allow local storage, so changes are lost on reload.'} The <b>Song</b> and <b>Sequence</b> menus at the top hold several named songs and sequences. <b>Export all</b> writes one JSON file with everything; the ⤓ button on a pattern card, <b>Export song</b> and <b>Export sequence</b> save just that item. <b>Import</b> accepts any of these files, and a sequence file brings the patterns it uses. <b>Save app + data</b> makes an offline HTML file with your data inside.</p>
   </div>`;
 }
 
@@ -329,6 +370,7 @@ function renderSequence(seq, tl, music) {
       ${ui.renaming ? `<input id="renameInp" type="text" value="${esc(seq.name)}"> <button class="sm primary" data-a="ren-ok">OK</button>` : `<span class="muted">${esc(seq.name)}</span>`}
       <span style="flex:1"></span>
       <label class="small muted">Start at count <input type="number" min="1" max="512" value="${seq.start}" data-a="seq-start" style="width:68px"></label>
+      ${seq.items.length ? `<button class="sm" data-a="seq-exp" title="Download this sequence as a JSON file (with the patterns it uses)">Export sequence</button>` : ''}
       ${seq.items.length ? `<button class="sm danger" data-a="seq-clear">${ui.clearArm ? 'Click again to clear' : 'Clear'}</button>` : ''}
     </div>
     <div class="strip" id="strip">
@@ -355,7 +397,7 @@ function renderSequence(seq, tl, music) {
       <div class="stat"><div class="k">Total counts</div><div class="v">${tl.endG - (seq.start - 1)} <small>from count ${seq.start}</small></div></div>
       <div class="stat"><div class="k">Next pattern starts at</div><div class="v">count ${tl.endG + 1}${tl.prevRG ? ' <small>(on its 2, R&G)</small>' : ''}<br><small>${posText(end)}</small></div></div>
       <div class="stat"><div class="k">Counts to next phrase change</div><div class="v">${toPhrase === 0 ? '0 <small>✓ on the phrase</small>' : toPhrase} <small>${toOne === 0 ? '· on a 1' : '· ' + toOne + ' to next 1'}</small></div></div>
-      <div class="stat"><div class="k">Hits</div><div class="v"><span class="bdg phrase">${cnt('phrase')} PC</span> <span class="bdg small1">${cnt('small1')} small 1</span>${state.song.some(s => s.type === 'break') ? ` <span class="bdg break">${cnt('break')} break</span>` : ''}${state.settings.showFives ? ` <span class="bdg five">${cnt('five')} 5s</span>` : ''}</div></div>
+      <div class="stat"><div class="k">Hits</div><div class="v"><span class="bdg phrase">${cnt('phrase')} PC</span> <span class="bdg small1">${cnt('small1')} small 1</span>${curSong().sections.some(s => s.type === 'break') ? ` <span class="bdg break">${cnt('break')} break</span>` : ''}${state.settings.showFives ? ` <span class="bdg five">${cnt('five')} 5s</span>` : ''}</div></div>
     </div>
   </div>`;
 }
@@ -364,9 +406,9 @@ function renderGrid(tl, music) {
   const cellMap = [];
   tl.placements.forEach(pl => pl.counts.forEach(x => { cellMap[x.g] = { pl, c: x.c }; }));
   const sf = state.settings.showFives;
-  const songLen = state.song.reduce((a, s) => a + s.len, 0);
-  const end = displayEnd(music, tl.endG, songLen);
-  const hasBreak = state.song.some(s => s.type === 'break');
+  const totalCounts = songLen();
+  const end = displayEnd(music, tl.endG, totalCounts);
+  const hasBreak = curSong().sections.some(s => s.type === 'break');
   let html = `<h2>Timeline</h2>
   <div class="legend">
     <span class="lg-h">Music:</span>
@@ -465,9 +507,9 @@ const metro = { ctx: null, master: null, bus: null, playing: false, timer: null,
 
 function metroCalc() {
   const seq = curSeq(); const tl = computeTimeline(seq, patMap());
-  const music = buildMusic(state.song, tl.endG);
-  const songLen = state.song.reduce((s, x) => s + x.len, 0);
-  return { seq, tl, music, songLen };
+  const music = buildMusic(curSong().sections, tl.endG);
+  const totalCounts = songLen();
+  return { seq, tl, music, songLen: totalCounts };
 }
 function hitAt(tl, g) {
   for (const pl of tl.placements) for (const h of pl.hits) if (h.g === g) return true;
@@ -850,24 +892,38 @@ function downloadFile(name, content, type) {
   } catch (e) { return false; }
 }
 function exportJSON() { const d = JSON.parse(JSON.stringify(state)); return JSON.stringify(d, null, 2); }
-
-function openExport() {
-  const json = exportJSON();
+const FILE_APP = 'wcs-musicality-planner';
+function slug(s) {
+  return String(s || 'item').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'item';
+}
+function patternBundle(p) { return { app: FILE_APP, kind: 'pattern', version: 2, pattern: p }; }
+function songBundle(s) { return { app: FILE_APP, kind: 'song', version: 2, song: s }; }
+function sequenceBundle(seq) {
+  const used = [...new Set(seq.items.map(it => it.pid))];
+  return { app: FILE_APP, kind: 'sequence', version: 2, sequence: seq, patterns: used.map(pid => state.patterns.find(p => p.id === pid)).filter(Boolean) };
+}
+/* Every export uses the same preview modal: download or copy the JSON, whichever works. */
+function exportPayload(title, filename, obj, full) {
+  const json = JSON.stringify(obj, null, 2);
+  ui.exp = { filename, json, full: !!full };
   document.getElementById('modal-root').innerHTML = `<div class="ov" data-a="ov"><div class="modal">
-    <h3>Export</h3>
+    <h3>${esc(title)}</h3>
     <p class="small muted">Download the file. If the download is blocked in this preview, copy the text below and save it as a <code>.json</code> file.</p>
     <textarea id="expTxt" rows="12" readonly>${esc(json)}</textarea>
     <div class="mfoot"><button data-a="copy-exp">Copy</button><span class="grow"></span><button data-a="m-close">Close</button><button class="primary" data-a="dl-json">Download .json</button></div>
   </div></div>`;
 }
+function openExport() { exportPayload('Export everything', 'wcs-musicality.json', state, true); }
+
 function openImport() {
   document.getElementById('modal-root').innerHTML = `<div class="ov" data-a="ov"><div class="modal">
     <h3>Import</h3>
+    <p class="small muted">Works with an everything file, a single pattern, a song structure or a sequence. A sequence file brings the patterns it uses.</p>
     <div class="f"><label>From file (.json)</label><input type="file" id="impFile" accept=".json,application/json"></div>
-    <div class="f"><label>…or paste JSON</label><textarea id="impTxt" rows="9" placeholder='{"patterns": [...], ...}'></textarea></div>
-    <div class="f"><label>Mode</label>
+    <div class="f"><label>…or paste JSON</label><textarea id="impTxt" rows="9" placeholder='{"app": "...", "kind": "pattern", ...}'></textarea></div>
+    <div class="f"><label>Mode for an everything file</label>
       <label class="chk"><input type="radio" name="impMode" value="replace" checked> Replace everything</label>
-      <label class="chk"><input type="radio" name="impMode" value="merge"> Merge (add patterns &amp; sequences, keep the current song)</label></div>
+      <label class="chk"><input type="radio" name="impMode" value="merge"> Merge (add patterns, songs and sequences, keep the current ones)</label></div>
     <div class="mfoot"><span class="grow"></span><button data-a="m-close">Cancel</button><button class="primary" data-a="do-import">Import</button></div>
   </div></div>`;
   document.getElementById('impFile').onchange = ev => {
@@ -875,19 +931,76 @@ function openImport() {
     const r = new FileReader(); r.onload = () => { document.getElementById('impTxt').value = r.result; }; r.readAsText(f);
   };
 }
+function importKind(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+  if (d.kind === 'pattern') return 'pattern';
+  if (d.kind === 'song') return 'song';
+  if (d.kind === 'sequence') return 'sequence';
+  return validState(d) ? 'all' : null;
+}
+// Wrap a single item in a state-shaped shell so the same normalize() validates it.
+function normalizeOne(kind, d) {
+  const base = { version: 2, settings: {}, patterns: [], sequences: [], songs: [] };
+  if (kind === 'pattern') base.patterns = [d.pattern];
+  if (kind === 'sequence') { base.patterns = Array.isArray(d.patterns) ? d.patterns : []; base.sequences = [d.sequence]; }
+  if (kind === 'song') base.songs = [d.song];
+  return normalize(base);
+}
+/* Adds the imported item(s) to the live state. Items are matched by ID: an imported pattern
+   updates the one with the same ID, while a sequence or song with a known ID gets a fresh one. */
+function importPayload(d, mode) {
+  const kind = importKind(d);
+  if (!kind) { toast('This file is not a planner export'); return null; }
+  if (kind !== 'all') {
+    const ok = { pattern: d.pattern, song: d.song, sequence: d.sequence }[kind];
+    if (!ok || typeof ok !== 'object' || Array.isArray(ok)) { toast(`No ${kind} in that file`); return null; }
+    const nd = normalizeOne(kind, d);
+    if (kind === 'pattern') {
+      if (!nd.patterns.length) { toast('No pattern in that file'); return null; }
+      const p = nd.patterns[0];
+      const i = state.patterns.findIndex(x => x.id === p.id);
+      if (i >= 0) state.patterns[i] = p; else state.patterns.push(p);
+      ui.tab = 'patterns';
+      return (i >= 0 ? 'Updated pattern ' : 'Imported pattern ') + `"${p.name}"`;
+    }
+    if (kind === 'sequence') {
+      if (!nd.sequences.length) { toast('No sequence in that file'); return null; }
+      let added = 0;
+      nd.patterns.forEach(p => { if (!state.patterns.some(x => x.id === p.id)) { state.patterns.push(p); added++; } });
+      const seq = nd.sequences[0];
+      if (state.sequences.some(s => s.id === seq.id)) seq.id = uid();
+      state.sequences.push(seq); state.current = seq.id; ui.sel = null;
+      return `Imported sequence "${seq.name}"` + (added ? ` (+${added} pattern${added === 1 ? '' : 's'})` : '');
+    }
+    if (!nd.songs.length) { toast('No song structure in that file'); return null; }
+    const song = nd.songs[0];
+    if (state.songs.some(s => s.id === song.id)) song.id = uid();
+    state.songs.push(song); state.currentSong = song.id; ui.tab = 'song';
+    return `Imported song structure "${song.name}"`;
+  }
+  const nd = normalize(d);
+  if (mode === 'merge') {
+    const pids = new Set(state.patterns.map(p => p.id));
+    nd.patterns.forEach(p => { if (!pids.has(p.id)) state.patterns.push(p); });
+    const sids = new Set(state.sequences.map(s => s.id));
+    nd.sequences.forEach(s => { if (sids.has(s.id)) s.id = uid(); state.sequences.push(s); });
+    const songIds = new Set(state.songs.map(s => s.id));
+    nd.songs.forEach(s => { if (songIds.has(s.id)) s.id = uid(); state.songs.push(s); });
+    return 'Merged import';
+  }
+  state = nd;
+  ui.sel = null;
+  return 'Imported';
+}
 function doImport() {
   const txt = document.getElementById('impTxt').value.trim();
   const mode = (document.querySelector('input[name=impMode]:checked') || {}).value;
   let d; try { d = JSON.parse(txt); } catch (e) { toast('Invalid JSON'); return; }
-  if (!validState(d)) { toast('This file is not a planner export'); return; }
-  d = normalize(d);
-  if (mode === 'merge') {
-    const ids = new Set(state.patterns.map(p => p.id));
-    d.patterns.forEach(p => { if (!ids.has(p.id)) state.patterns.push(p); });
-    const sids = new Set(state.sequences.map(s => s.id));
-    d.sequences.forEach(s => { if (sids.has(s.id)) s.id = uid(); state.sequences.push(s); });
-  } else state = d;
-  closeModal(); ui.sel = null; changed(); toast('Imported');
+  if (!importKind(d)) { toast('This file is not a planner export'); return; }
+  if (metro.playing) metroStop();
+  const msg = importPayload(d, mode);
+  if (!msg) return;
+  closeModal(); ui.sel = null; changed(); toast(msg);
 }
 function saveApp() {
   const clone = document.documentElement.cloneNode(true);
@@ -909,6 +1022,7 @@ document.addEventListener('click', ev => {
   const el = ev.target.closest('[data-a]'); if (!el) return;
   const a = el.dataset.a; const s = curSeq();
   if (a !== 'seq-del' && ui.delSeqArm) { ui.delSeqArm = false; }
+  if (a !== 'song-del' && ui.delSongArm) { ui.delSongArm = false; }
   if (a !== 'reset' && ui.resetArm) { ui.resetArm = false; }
   if (a !== 'seq-clear' && ui.clearArm) { ui.clearArm = false; render(); }
   switch (a) {
@@ -916,6 +1030,10 @@ document.addEventListener('click', ev => {
     case 'add': s.items.push({ uid: uid(), pid: el.dataset.id, rg: false, ext: 0 }); changed(); break;
     case 'pat-new': openPatternEditor(null); break;
     case 'pat-edit': openPatternEditor(el.dataset.id); break;
+    case 'pat-exp': {
+      const p = state.patterns.find(x => x.id === el.dataset.id);
+      if (p) exportPayload('Export pattern', `wcs-pattern-${slug(p.name)}.json`, patternBundle(p));
+      break; }
     case 'it-sel': { const u = el.dataset.uid; ui.sel = ui.sel === u ? null : u; render(); break; }
     case 'it-rg': { const [q, i] = findItem(el.dataset.uid); q.items[i].rg = !q.items[i].rg; changed(); break; }
     case 'it-ext': { const [q, i] = findItem(el.dataset.uid); const it = q.items[i]; it.ext = it.ext >= 4 ? 0 : it.ext + 2; changed(); break; }
@@ -924,6 +1042,7 @@ document.addEventListener('click', ev => {
       if (j < 0 || j >= q.items.length) break; [q.items[i], q.items[j]] = [q.items[j], q.items[i]]; changed(); break; }
     case 'it-dup': { const [q, i] = findItem(el.dataset.uid); q.items.splice(i + 1, 0, Object.assign({}, q.items[i], { uid: uid() })); changed(); break; }
     case 'it-del': { const [q, i] = findItem(el.dataset.uid); q.items.splice(i, 1); if (ui.sel === el.dataset.uid) ui.sel = null; changed(); break; }
+    case 'seq-exp': exportPayload('Export sequence', `wcs-sequence-${slug(s.name)}.json`, sequenceBundle(s)); break;
     case 'seq-clear':
       if (!ui.clearArm) { ui.clearArm = true; render(); break; }
       ui.clearArm = false; s.items = []; ui.sel = null; changed(); toast('Sequence cleared'); break;
@@ -937,19 +1056,35 @@ document.addEventListener('click', ev => {
       if (state.sequences.length <= 1) { s.items = []; s.name = 'Sequence 1'; }
       else { state.sequences = state.sequences.filter(x => x.id !== s.id); state.current = state.sequences[0].id; }
       ui.sel = null; changed(); break;
-    case 'sec-add': state.song.push({ type: el.dataset.v, len: SECTION_TYPES[el.dataset.v].len }); changed(); break;
-    case 'sec-del': if (state.song.length > 1) { state.song.splice(+el.dataset.i, 1); changed(); } break;
+    case 'sec-add': curSong().sections.push({ type: el.dataset.v, len: SECTION_TYPES[el.dataset.v].len }); changed(); break;
+    case 'sec-del': { const secs = curSong().sections; if (secs.length > 1) { secs.splice(+el.dataset.i, 1); changed(); } break; }
     case 'sec-up': case 'sec-down': {
       const i = +el.dataset.i, j = a === 'sec-up' ? i - 1 : i + 1;
-      if (j < 0 || j >= state.song.length) break; [state.song[i], state.song[j]] = [state.song[j], state.song[i]]; changed(); break; }
+      const secs = curSong().sections;
+      if (j < 0 || j >= secs.length) break; [secs[i], secs[j]] = [secs[j], secs[i]]; changed(); break; }
     case 'sec-preset': {
       const v = el.dataset.v; const ph = () => ({ type: 'phrase', len: 32 });
-      state.song = v === '4' ? [ph(), ph(), ph(), ph()] : v === '8' ? Array.from({ length: 8 }, ph)
+      curSong().sections = v === '4' ? [ph(), ph(), ph(), ph()] : v === '8' ? Array.from({ length: 8 }, ph)
         : [ph(), ph(), { type: 'extra8', len: 8 }, ph(), { type: 'break', len: 8 }, ph(), ph()];
       changed(); break; }
+    case 'song-new': { const song = { id: uid(), name: 'Song ' + (state.songs.length + 1), sections: [1, 2, 3, 4].map(() => ({ type: 'phrase', len: 32 })) }; state.songs.push(song); state.currentSong = song.id; ui.songRenaming = false; changed(); break; }
+    case 'song-dup': {
+      const song = JSON.parse(JSON.stringify(curSong()));
+      song.id = uid(); song.name = curSong().name + ' (copy)';
+      state.songs.push(song); state.currentSong = song.id; ui.songRenaming = false; changed(); break; }
+    case 'song-ren': ui.tab = 'song'; ui.songRenaming = true; render(); setTimeout(() => { const i = document.getElementById('songRenameInp'); if (i) { i.focus(); i.select(); } }, 0); break;
+    case 'song-ren-ok': { const i = document.getElementById('songRenameInp'); if (i && i.value.trim()) curSong().name = i.value.trim(); ui.songRenaming = false; changed(); break; }
+    case 'song-ren-cancel': ui.songRenaming = false; render(); break;
+    case 'song-del':
+      if (!ui.delSongArm) { ui.delSongArm = true; render(); break; }
+      ui.delSongArm = false;
+      if (state.songs.length <= 1) { const song = curSong(); song.name = 'Song 1'; song.sections = [{ type: 'phrase', len: 32 }]; }
+      else { state.songs = state.songs.filter(x => x.id !== state.currentSong); state.currentSong = state.songs[0].id; }
+      ui.songRenaming = false; changed(); break;
+    case 'song-exp': exportPayload('Export song structure', `wcs-song-${slug(curSong().name)}.json`, songBundle(curSong())); break;
     case 'reset':
       if (!ui.resetArm) { ui.resetArm = true; render(); break; }
-      ui.resetArm = false; state = defaultState(); ui.sel = null; changed(); toast('Reset to defaults'); break;
+      ui.resetArm = false; state = defaultState(); ui.sel = null; ui.songRenaming = false; ui.renaming = false; changed(); toast('Reset to defaults'); break;
     case 'm-play': case 'm-tap': case 'm-count':
       // Pointer presses are handled on pointerdown (see PRESS_ACTIONS). Only keyboard
       // activation (Enter/Space on the focused button, ev.detail === 0) gets here.
@@ -961,7 +1096,13 @@ document.addEventListener('click', ev => {
     case 'import': openImport(); break;
     case 'export': openExport(); break;
     case 'saveapp': saveApp(); break;
-    case 'dl-json': if (downloadFile('wcs-musicality.json', exportJSON(), 'application/json')) { ui.dirty = false; render(); toast('Downloaded'); } else toast('Download blocked. Copy the text instead'); break;
+    case 'dl-json': {
+      const exp = ui.exp || { filename: 'wcs-musicality.json', json: exportJSON(), full: true };
+      if (downloadFile(exp.filename, exp.json, 'application/json')) {
+        if (exp.full) ui.dirty = false;
+        closeModal(); render(); toast('Downloaded ' + exp.filename);
+      } else toast('Download blocked. Copy the text instead');
+      break; }
     case 'copy-exp': { const t = document.getElementById('expTxt'); t.select(); try { navigator.clipboard.writeText(t.value).then(() => toast('Copied'), () => { document.execCommand('copy'); toast('Copied'); }); } catch (e) { document.execCommand('copy'); toast('Copied'); } break; }
     case 'do-import': doImport(); break;
     case 'm-close': closeModal(); break;
@@ -985,11 +1126,12 @@ document.addEventListener('click', ev => {
 
 document.addEventListener('change', ev => {
   const el = ev.target;
-  if (el.id === 'seqSel') { state.current = el.value; ui.sel = null; ui.renaming = false; ui.clearArm = false; render(); return; }
+  if (el.id === 'songSel') { state.currentSong = el.value; ui.sel = null; ui.songRenaming = false; changed(); if (metro.playing) metroRestart(); return; }
+  if (el.id === 'seqSel') { state.current = el.value; ui.sel = null; ui.renaming = false; ui.clearArm = false; changed(); return; }
   const a = el.dataset.a; if (!a) return;
   if (a === 'seq-start') { curSeq().start = Math.max(1, Math.min(512, +el.value || 1)); changed(); }
-  else if (a === 'sec-type') { const s = state.song[+el.dataset.i]; s.type = el.value; s.len = SECTION_TYPES[el.value].len; changed(); }
-  else if (a === 'sec-len') { state.song[+el.dataset.i].len = Math.max(1, Math.min(128, +el.value || 8)); changed(); }
+  else if (a === 'sec-type') { const s = curSong().sections[+el.dataset.i]; s.type = el.value; s.len = SECTION_TYPES[el.value].len; changed(); }
+  else if (a === 'sec-len') { curSong().sections[+el.dataset.i].len = Math.max(1, Math.min(128, +el.value || 8)); changed(); }
   else if (a === 'set-fives') { state.settings.showFives = el.checked; changed(); }
   else if (a === 'set-only') { state.settings.onlyTargets = el.checked; changed(); }
   else if (a === 'm-bpm') { setBpm(el.value); }
@@ -1025,6 +1167,7 @@ document.addEventListener('input', ev => {
 });
 document.addEventListener('change', ev => { if (ev.target.dataset && ev.target.dataset.a === 'm-bpm-range') { setBpm(ev.target.value); } });
 document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape' && ev.target.id === 'songRenameInp') { ui.songRenaming = false; render(); return; }
   if (ev.key === 'Escape') { closeModal(); if (countInActive()) resetCountIn(false); }
   if ((ev.code === 'Space' || ev.key === ' ') && !ev.target.closest('input, textarea, select, button, [contenteditable]') && !document.querySelector('#modal-root .ov')) {
     ev.preventDefault(); metroToggle();
@@ -1034,6 +1177,7 @@ document.addEventListener('keydown', ev => {
     ev.preventDefault(); metroCountIn();
   }
   if (ev.key === 'Enter' && ev.target.id === 'renameInp') document.querySelector('[data-a="ren-ok"]').click();
+  if (ev.key === 'Enter' && ev.target.id === 'songRenameInp') document.querySelector('[data-a="song-ren-ok"]').click();
 });
 
 function bindDnD() {
