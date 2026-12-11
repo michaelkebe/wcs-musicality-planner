@@ -196,9 +196,10 @@ The tag name is the app version; a change without a new tag is not a release. Th
    `npm run release -- X`, `npm run release:patch|minor|major`). It bumps `package.json` +
    `package-lock.json`, runs `npm test` and `npm run build`, dates the Unreleased entries, commits
    `release: vX.Y.Z` and creates the local tag. It never pushes and never edits code.
-3. The maintainer reviews the commit and pushes `master` **and** the tag. Only the tag triggers
-   `deploy.yml` (tags `v*`): it verifies package/lock versions, runs `npm ci` + `npm run build`
-   (version from the tag), and deploys `dist/` to `https://<user>.github.io/<repo>/`.
+3. The maintainer reviews the commit and pushes `master` **and** the tag. Only a tag triggers
+   `deploy.yml` (tags `v*`), or a manual `workflow_dispatch`; it verifies package/lock versions,
+   runs `npm ci` + `npm run build` (version from the tag, or `package.json` on a manual run), and
+   deploys `dist/` to `https://<user>.github.io/<repo>/`.
 4. The workflow does **not** run the tests (step 2 does) and creates **no** GitHub Release;
    `dist/wcs-musicality-planner.html` is served as a standalone file next to the app.
 5. Tags are never reused: for a bad release, cut a new patch version. Re-run a failed deploy from the

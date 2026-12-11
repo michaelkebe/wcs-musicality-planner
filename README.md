@@ -117,6 +117,8 @@ Tags with a suffix (e.g. `v1.3.0-beta.1`) deploy the same way. The tag's version
 
 - Open the failed run under **Actions → Deploy to GitHub Pages** and use **Re-run jobs** for a
   transient failure. The tag is unchanged.
+- To deploy the latest `master` without a new tag, use **Actions → Deploy to GitHub Pages →
+  Run workflow** (it builds with the version from `package.json`).
 - If the tag points at a broken commit, fix it on `master` and cut a **new patch version**. Move a
   tag only if nobody has used it yet: `git tag -d vX.Y.Z && git push origin :refs/tags/vX.Y.Z`.
 - *"Tag vX.Y.Z is not allowed to deploy to github-pages"* means the environment's tag rule is
