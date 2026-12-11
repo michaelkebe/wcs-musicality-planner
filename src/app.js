@@ -110,11 +110,26 @@ function posText(m) {
 }
 
 /* ---------- RENDER ---------- */
+// Selector for an <input> that should keep focus across a re-render (e.g. a song length that is
+// stepped with the spinner/arrow keys). Buttons are excluded: reactivating one after a re-render
+// would make Space press the button instead of toggling playback.
+function focusSelector(el) {
+  if (!el || el.tagName !== 'INPUT' || !el.dataset || !el.dataset.a) return null;
+  return ['a', 'i', 'id', 'uid', 'v'].filter(k => el.dataset[k] !== undefined)
+    .map(k => `[data-${k}="${CSS.escape(el.dataset[k])}"]`).join('');
+}
+let renderedTab = null;
 function render() {
   const seq = curSeq(); const pm = patMap();
   const tl = computeTimeline(seq, pm);
   const music = buildMusic(state.song, tl.endG);
   const app = document.getElementById('app');
+  // render() replaces #app, which would reset the sidebar scroll on every edit (e.g. the song
+  // length spinner) and drop focus from the field being edited. Carry both over, but start a
+  // tab switch at the top.
+  const prevSide = app.querySelector('.side');
+  const sideScroll = prevSide && ui.tab === renderedTab ? prevSide.scrollTop : 0;
+  const keepFocus = app.contains(document.activeElement) ? focusSelector(document.activeElement) : null;
   app.innerHTML = `
   <header>
     <h1>WCS <span>Musicality</span> Planner <small style="font-weight:400;font-size:11px;opacity:.6">${esc(APP_VERSION === 'dev' ? 'dev' : 'v' + APP_VERSION)}</small></h1>
@@ -145,6 +160,10 @@ function render() {
     </main>
   </div>
   ${renderTransport(tl)}`;
+  renderedTab = ui.tab;
+  const side = app.querySelector('.side');
+  if (keepFocus && side) { const el = side.querySelector(keepFocus); if (el) el.focus({ preventScroll: true }); }
+  if (side) side.scrollTop = sideScroll;
   bindDnD();
   if (metro.playing) applyNow(false);
   if (countInActive()) updateCountInUi();

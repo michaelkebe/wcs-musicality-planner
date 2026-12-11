@@ -91,7 +91,8 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
 - **One global `state`** (persisted) and **one global `ui`** (transient: tab, selection, armed confirmations, drag).
 - **Full re-render**: `render()` rebuilds `#app` via template strings on every change. After *any* state mutation,
   call **`changed()`**. It marks dirty, persists to localStorage and re-renders. Use `render()` alone for
-  ui-only changes.
+  ui-only changes. `render()` carries over the sidebar's scroll position and the focus of a focused
+  `<input data-a>` (so spinner/arrow steppers keep working); a tab switch starts at the top.
 - **Event delegation**: one `click` and one `change` listener on `document`. Interactive elements carry
   `data-a="<action>"` (plus `data-id`, `data-uid`, `data-i`, `data-v`). To add a feature, add markup with a new
   `data-a` and a `case` in the `switch`. Don't attach listeners inside render functions, except for drag & drop
