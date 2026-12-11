@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Import: IDs, item UIDs, colors and numeric fields from imported or embedded JSON are validated. Unsafe or duplicate IDs are replaced (sequence items follow their pattern) and malformed entries are dropped, so a crafted export can no longer inject markup or CSS.
+
 ## [1.0.4] - 2026-12-11
 
 ### Fixed

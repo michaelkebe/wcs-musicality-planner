@@ -162,6 +162,9 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
 **Backward compatibility matters**: users have exported JSON files and localStorage data.
 - New fields must be optional, with defaults applied in `normalize()`.
 - `validState()` must keep accepting old files.
+- `normalize()` also validates untrusted input from imported JSON and the embedded data: IDs and item UIDs
+  must be safe tokens (they are used in `data-…` attributes), colors must be hex, lengths/start are clamped,
+  malformed entries are dropped. A rejected ID is regenerated and the sequence items follow their pattern.
 - For a breaking change, bump `version`, migrate in `normalize()`, and change `STORAGE_KEY` only if unavoidable.
 
 ### Persistence & loading order (`loadInitial`)

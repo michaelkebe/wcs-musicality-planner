@@ -77,17 +77,85 @@ function loadInitial() {
   }
   return defaultState();
 }
-function validState(d) { return d && Array.isArray(d.patterns) && Array.isArray(d.sequences) && Array.isArray(d.song); }
+function validState(d) {
+  return !!d && typeof d === 'object' && !Array.isArray(d) &&
+    Array.isArray(d.patterns) && Array.isArray(d.sequences) && Array.isArray(d.song);
+}
+/* Imported JSON is untrusted user data. Ids and uids end up inside data-… attributes and colors
+   in inline styles, so normalize() validates them instead of trusting the file: ids must be
+   simple tokens, colors must be hex, numbers are clamped. An unsafe or duplicate id gets a fresh
+   one, and sequence items follow their pattern. */
+const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const COLOR_RE = /^#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?$/;
+function safeNumber(v, dflt) {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : dflt;
+}
+function clampInt(v, min, max, dflt) {
+  const n = Math.round(safeNumber(v, dflt));
+  return Math.min(max, Math.max(min, Number.isFinite(n) ? n : dflt));
+}
+function safeId(v, used) {
+  const ok = (typeof v === 'string' || typeof v === 'number') && ID_RE.test(String(v));
+  let id = ok ? String(v) : uid();
+  while (used.has(id)) id = uid();
+  used.add(id);
+  return id;
+}
 function normalize(d) {
-  d.settings = Object.assign({ showFives: false, onlyTargets: false, bpm: 100, volume: 0.7, playMode: 'song', loop: true, follow: true, hitSound: false, accentFives: false }, d.settings || {});
-  d.settings.bpm = clampBpm(d.settings.bpm);
-  d.settings.volume = Math.max(0, Math.min(1, +d.settings.volume || 0));
-  if (!['song', 'seq'].includes(d.settings.playMode)) d.settings.playMode = 'song';
-  d.patterns.forEach((p, i) => { p.id = p.id || uid(); p.len = +p.len || 6; p.hits = (p.hits || []).map(Number).filter(h => h >= 1 && h <= p.len); p.color = p.color || PALETTE[i % PALETTE.length]; p.note = p.note || ''; });
+  const ds = d.settings && typeof d.settings === 'object' && !Array.isArray(d.settings) ? d.settings : {};
+  d.settings = {
+    showFives: !!ds.showFives,
+    onlyTargets: !!ds.onlyTargets,
+    bpm: clampBpm(ds.bpm),
+    volume: Math.max(0, Math.min(1, safeNumber(ds.volume, 0.7))),
+    playMode: ds.playMode === 'seq' ? 'seq' : 'song',
+    loop: ds.loop == null ? true : !!ds.loop,
+    follow: ds.follow == null ? true : !!ds.follow,
+    hitSound: !!ds.hitSound,
+    accentFives: !!ds.accentFives
+  };
+  const pidFix = new Map(), usedPids = new Set();
+  d.patterns = d.patterns.filter(p => p && typeof p === 'object' && !Array.isArray(p)).map((p, i) => {
+    const old = p.id == null ? '' : String(p.id);
+    const id = safeId(p.id, usedPids);
+    if (old && old !== id && !pidFix.has(old)) pidFix.set(old, id);
+    const len = clampInt(p.len, 1, 64, 6);
+    const hits = (Array.isArray(p.hits) ? p.hits : [])
+      .map(h => Math.round(safeNumber(h, NaN))).filter(h => h >= 1 && h <= len);
+    return {
+      id,
+      name: p.name == null ? '' : String(p.name),
+      len,
+      hits: [...new Set(hits)].sort((a, b) => a - b),
+      color: typeof p.color === 'string' && COLOR_RE.test(p.color) ? p.color : PALETTE[i % PALETTE.length],
+      note: p.note == null ? '' : String(p.note)
+    };
+  });
   if (!d.sequences.length) d.sequences.push({ id: uid(), name: 'Sequence 1', start: 1, items: [] });
-  d.sequences.forEach(s => { s.id = s.id || uid(); s.start = +s.start || 1; s.items = (s.items || []).map(it => ({ uid: it.uid || uid(), pid: it.pid, rg: !!it.rg, ext: +it.ext || 0 })); });
-  if (!d.sequences.find(s => s.id === d.current)) d.current = d.sequences[0].id;
-  d.song = d.song.filter(s => SECTION_TYPES[s.type]).map(s => ({ type: s.type, len: Math.max(1, +s.len || SECTION_TYPES[s.type].len) }));
+  const usedSeqIds = new Set();
+  d.sequences = d.sequences.filter(s => s && typeof s === 'object' && !Array.isArray(s)).map(s => {
+    const usedUids = new Set();
+    const items = (Array.isArray(s.items) ? s.items : []).filter(it => it && typeof it === 'object' && !Array.isArray(it));
+    return {
+      id: safeId(s.id, usedSeqIds),
+      name: s.name == null ? '' : String(s.name),
+      start: clampInt(s.start, 1, 512, 1),
+      items: items.map(it => {
+        const pid = it.pid == null ? null : String(it.pid);
+        return {
+          uid: safeId(it.uid, usedUids),
+          pid: pid != null && pidFix.has(pid) ? pidFix.get(pid) : pid,
+          rg: !!it.rg,
+          ext: clampInt(it.ext, 0, 64, 0)
+        };
+      })
+    };
+  });
+  if (!d.sequences.length) d.sequences = [{ id: uid(), name: 'Sequence 1', start: 1, items: [] }];
+  if (!d.sequences.some(s => s.id === d.current)) d.current = d.sequences[0].id;
+  d.song = d.song.filter(s => s && typeof s === 'object' && SECTION_TYPES[s.type])
+    .map(s => ({ type: s.type, len: clampInt(s.len, 1, 128, SECTION_TYPES[s.type].len) }));
   if (!d.song.length) d.song = [{ type: 'phrase', len: 32 }];
   return d;
 }
