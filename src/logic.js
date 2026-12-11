@@ -75,12 +75,13 @@ function clickKind(entry, accentFives) {
 }
 
 // End (exclusive, 0-based) of the timeline as drawn in the grid: the song plus any
-// virtual phrases needed to show the whole sequence.
+// virtual phrases needed to show the whole sequence. A virtual phrase that starts exactly
+// at the last used count is not needed: the sequence already ends on that boundary.
 function displayEnd(music, seqEndG, songLen) {
   const lastUsed = Math.max(seqEndG, songLen);
   let end = 0;
   music.sections.forEach(sec => {
-    if (sec.virtual && sec.start >= lastUsed + 1) return;
+    if (sec.virtual && sec.start >= lastUsed) return;
     end = Math.max(end, sec.start + sec.len);
   });
   return end;

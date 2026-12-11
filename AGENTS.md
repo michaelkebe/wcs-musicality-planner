@@ -75,6 +75,7 @@ targetOf(countEntry, showFives) -> 'phrase' | 'break' | 'small1' | 'five' | null
 beatFeel(countEntry)            -> 'down' (odd beats 1,3,5,7) | 'up' (even beats 2,4,6,8)
 clickKind(countEntry, accentFives) -> 'phrase' | 'break' | 'small1' | 'five' | 'beat'   (metronome sound)
 displayEnd(music, seqEndG, songLen) -> exclusive end of the timeline as drawn in the grid
+                                (renderGrid calls it; don't re-implement the virtual-section test in app.js)
 playRange(mode, music, tl, seq, songLen, fromG?) -> { start, end, first }   mode: 'song' | 'seq'
 COUNT_IN_TAPS                   -> [5, 6, 7, 8, 1]   (+ COUNT_IN_TIMEOUT_MS 2000, COUNT_IN_MIN_GAP_MS 120)
 countInBpm(times)               -> BPM from tap timestamps (ms), (last - first) / (n - 1); not clamped

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Timeline and Song mode: a sequence ending exactly on a section boundary no longer draws an extra 32-count virtual phrase, so playback stops at the sequence end instead of running 32 counts past it.
+
 ## [1.0.3] - 2026-12-11
 
 ### Fixed

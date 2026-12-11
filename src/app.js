@@ -296,7 +296,8 @@ function renderGrid(tl, music) {
   const cellMap = [];
   tl.placements.forEach(pl => pl.counts.forEach(x => { cellMap[x.g] = { pl, c: x.c }; }));
   const sf = state.settings.showFives;
-  const lastUsed = Math.max(tl.endG, state.song.reduce((a, s) => a + s.len, 0));
+  const songLen = state.song.reduce((a, s) => a + s.len, 0);
+  const end = displayEnd(music, tl.endG, songLen);
   const hasBreak = state.song.some(s => s.type === 'break');
   let html = `<h2>Timeline</h2>
   <div class="legend">
@@ -317,7 +318,7 @@ function renderGrid(tl, music) {
     <span><b>R&amp;G</b> rock count</span>
   </div>`;
   music.sections.forEach(sec => {
-    if (sec.start >= lastUsed + 1 && sec.virtual) return;
+    if (sec.start >= end) return;
     html += `<div class="sec-h ${sec.virtual ? 'virtual' : ''}">${esc(sec.name)} <span class="muted">counts ${sec.start + 1}–${sec.start + sec.len}${sec.virtual ? ' · beyond song' : ''}</span></div>`;
     for (let r = 0; r < sec.len; r += 8) {
       const rowLen = Math.min(8, sec.len - r);

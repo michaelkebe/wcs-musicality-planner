@@ -177,6 +177,27 @@ test('play range: song mode covers the drawn timeline, sequence mode the sequenc
   assert.equal(playRange('seq', m, tl, seq, 64, 40).first, 4); // outside range -> start
 });
 
+test('a sequence ending exactly on a section boundary adds no virtual phrase', () => {
+  const song = [{ type: 'phrase', len: 32 }, { type: 'phrase', len: 32 }];
+  const seq = { start: 1, items: repeat([['eight']], 8) }; // 64 counts: exactly the song
+  const tl = computeTimeline(seq, PM);
+  const m = buildMusic(song, tl.endG);
+  assert.equal(tl.endG, 64);
+  assert.equal(displayEnd(m, tl.endG, 64), 64);
+  assert.deepEqual(playRange('song', m, tl, seq, 64), { start: 0, end: 64, first: 0 });
+});
+
+test('a virtual phrase is still drawn while the sequence runs past the song', () => {
+  const song = [{ type: 'phrase', len: 32 }, { type: 'phrase', len: 32 }];
+  const mid = { start: 1, items: repeat([['eight']], 8).concat([item('six')]) }; // 70 counts
+  const tl = computeTimeline(mid, PM);
+  assert.equal(displayEnd(buildMusic(song, tl.endG), tl.endG, 64), 96); // mid-phrase -> keep it
+  const exact = { start: 1, items: repeat([['eight']], 12) }; // 96 counts: ends on that boundary
+  const tl2 = computeTimeline(exact, PM);
+  const m2 = buildMusic(song, tl2.endG);
+  assert.equal(displayEnd(m2, tl2.endG, 64), 96); // ends on the virtual phrase's boundary too
+});
+
 test('play range extends past the song when the sequence is longer', () => {
   const song = [{ type: 'phrase', len: 32 }];
   const seq = { start: 1, items: repeat([['eight']], 5) }; // 40 counts
