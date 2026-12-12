@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-12
+
 ### Added
 
 - Seven more default patterns: Roll in Roll out into Hip Catch, Whip into Closed Position then Slide, Sugar Push Throw Both Hands Up, Behind the Back Whip into Shadow Position, RRH Inside Turn into Carousel, RRH Sugar Tuck, LLH 3-&-4-&-Hit and RRH Scissor Whip into Outside Turn LLH Hit.
