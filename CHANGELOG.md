@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The default choreography is now called "Classic 6-6-6-8", matching its four patterns (6-6-6-8).
+
+### Removed
+
+- The **Save app + data** button and the duplicate `wcs-musicality-planner.html` build output. **Export all** (and the single-item exports) already carries your data, and the app itself is the deployed page. Files saved earlier with the button still open with their data intact.
+
 ## [1.1.1] - 2026-12-12
 
 ### Changed

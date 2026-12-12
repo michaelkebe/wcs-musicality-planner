@@ -44,7 +44,7 @@ const DEFAULT_SONGS = [
   ] }
 ];
 const DEFAULT_CHOREOGRAPHIES = [
-  { id: 'ynyib9gb', name: 'Classic 6-6-6-6-8', start: 1, items: [
+  { id: 'ynyib9gb', name: 'Classic 6-6-6-8', start: 1, items: [
     { uid: 'lxiwji0j', pid: '1kb3p9v4', rg: false, ext: 0 },
     { uid: '93br8e2j', pid: '4f3i809e', rg: false, ext: 0 },
     { uid: 't5m3uqhc', pid: 'm7qys7ut', rg: false, ext: 0 },
@@ -65,7 +65,8 @@ function defaultState() {
 }
 
 /* Persistence: localStorage when available (e.g. on GitHub Pages).
-   Files from "Save app + data" carry their own embedded data, which wins. */
+   Older offline copies made with the former "Save app + data" button carry their own
+   embedded data, which still wins so those files keep their content. */
 const storage = (() => {
   try { const k = '__wcs_probe__'; window.localStorage.setItem(k, '1'); window.localStorage.removeItem(k); return window.localStorage; }
   catch (e) { return null; }
@@ -259,7 +260,6 @@ function render() {
       <button data-a="reset" title="Restore the default patterns, songs and choreographies">${ui.resetArm ? 'Click again to reset' : 'Reset'}</button>
       <button data-a="import">Import</button>
       <button data-a="export" title="Download everything as one JSON file">Export all${ui.dirty ? ' •' : ''}</button>
-      <button data-a="saveapp" title="Download this app with all your data baked in">Save app + data</button>
     </span>
   </header>
   <div class="layout">
@@ -366,7 +366,7 @@ function renderHelp() {
   <p><b>Jump while playing:</b> while the metronome runs, click any beat in the song and playback continues from that beat right away.</p>
   <p><b>Down / up beats:</b> odd beats (1, 3, 5, 7) are down beats, even beats (2, 4, 6, 8) are up beats. Up beats are shaded very lightly in the grid, and while playing you see "down" or "up" next to the count.</p>
   <p><b>Metronome</b> (bar at the bottom): <b>Space</b> starts and stops it. Every <b>1</b> has a higher pitch, and phrase changes and breaks are highest. The current count is highlighted in the grid. Playback always covers the whole song, and the tempo belongs to the song: switching song structures switches the BPM. If a pattern is selected, playback starts at that pattern. <b>Tap</b> sets the current song's tempo from your taps.</p>
-  <p><b>Saving:</b> ${storage ? 'your work is saved automatically in this browser.' : 'this browser does not allow local storage, so changes are lost on reload.'} The <b>Song</b> and <b>Choreography</b> menus at the top hold several named songs and choreographies. <b>Export all</b> writes one JSON file with everything; <b>Export library</b> saves all patterns, the ⤓ button on a pattern card, <b>Export song</b> and <b>Export choreography</b> save just that item. <b>Import</b> accepts any of these files, and a choreography file brings the patterns it uses. <b>Save app + data</b> makes an offline HTML file with your data inside.</p>
+  <p><b>Saving:</b> ${storage ? 'your work is saved automatically in this browser.' : 'this browser does not allow local storage, so changes are lost on reload.'} The <b>Song</b> and <b>Choreography</b> menus at the top hold several named songs and choreographies. <b>Export all</b> writes one JSON file with everything; <b>Export library</b> saves all patterns, the ⤓ button on a pattern card, <b>Export song</b> and <b>Export choreography</b> save just that item. <b>Import</b> accepts any of these files, and a choreography file brings the patterns it uses.</p>
   </div>`;
 }
 
@@ -1024,17 +1024,6 @@ function doImport() {
   if (!msg) return;
   closeModal(); ui.sel = null; changed(); toast(msg);
 }
-function saveApp() {
-  const clone = document.documentElement.cloneNode(true);
-  clone.querySelector('#app').innerHTML = '';
-  clone.querySelector('#modal-root').innerHTML = '';
-  clone.querySelectorAll('.toast').forEach(t => t.remove());
-  clone.querySelector('#embedded-data').textContent = JSON.stringify(state).replace(/</g, '\\u003c');
-  const html = '<!doctype html>\n' + clone.outerHTML;
-  if (downloadFile('wcs-musicality-planner.html', html, 'text/html')) { ui.dirty = false; render(); toast('App with data downloaded'); }
-  else toast('Download blocked. Use Export instead');
-}
-
 /* ---------- EVENTS ---------- */
 function findItem(u) { const c = curChoreo(); const i = c.items.findIndex(x => x.uid === u); return [c, i]; }
 
@@ -1118,7 +1107,6 @@ document.addEventListener('click', ev => {
     case 'm-bpm-step': setBpm(curSong().bpm + (+el.dataset.v)); break;
     case 'import': openImport(); break;
     case 'export': openExport(); break;
-    case 'saveapp': saveApp(); break;
     case 'dl-json': {
       const exp = ui.exp || { filename: 'wcs-musicality.json', json: exportJSON(), full: true };
       if (downloadFile(exp.filename, exp.json, 'application/json')) {

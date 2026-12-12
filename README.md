@@ -2,12 +2,14 @@
 
 Plan **West Coast Swing** pattern choreographies and see which hit points land on **phrase changes** and **small 1s**.
 
+**[Open the live planner →](https://michaelkebe.github.io/wcs-musicality-planner/)**
+
 - Pattern library with name, length (3, 6, 8, 10 …), hit points, color and note (pre-filled, fully editable)
 - Choreographies with **Rock & Go** (skip the last count, next pattern starts on its 2) and **extensions** (+2 / +4)
 - Song structures: several named songs, each with its own tempo, built from phrases, half phrases, extra 8s and breaks
 - Timeline grid (one row = one 8-count); a potential hit point that lands on a phrase change, small 1 or break gets a gold corner ribbon (PC / 1 / BRK) that flashes when the metronome plays it; up beats (even) lightly shaded, down beats (odd) plain
 - **Metronome** with a moving playhead in the grid: higher pitch on every 1 (highest on phrase changes and breaks), tap tempo, loop, follow, optional hit-point sound. **Space** plays and stops it.
-- Autosave in the browser, plus JSON import/export (everything, or one pattern, song structure or choreography at a time) and a standalone offline HTML
+- Autosave in the browser, plus JSON import/export (everything, or one pattern, song structure or choreography at a time)
 
 Zero runtime dependencies, zero npm dependencies. Plain HTML/CSS/JS.
 
@@ -107,8 +109,6 @@ Pushing the branch alone does not deploy. Only the tag push starts the **Deploy*
 - uploads `dist/` and deploys it to `https://<user>.github.io/<repo-name>/`.
 
 It does **not** run the tests (the release script already did) and does **not** create a GitHub Release.
-The standalone offline file is served with the site:
-`https://<user>.github.io/<repo-name>/wcs-musicality-planner.html`.
 
 Tags with a suffix (e.g. `v1.3.0-beta.1`) deploy the same way. The tag's version wins over
 `package.json`; if they differ, the build logs a warning.
@@ -153,7 +153,8 @@ On phones, turn off silent mode if you hear nothing.
   choreography save one item. A song file carries its sections and tempo; a choreography file carries the
   patterns it uses, so it works on another device. Import accepts any of these files: known patterns are
   updated by ID, new ones are added, and a choreography brings its missing patterns along.
-- **Save app + data**: downloads a single HTML file with your data inside, which works offline.
+- **Save app + data**: _removed_, together with the duplicate standalone HTML file it used to produce.
+  **Export all** carries the data; the app itself is the deployed page.
 - **Reset**: restores the default patterns, songs and choreographies. (Existing browsers keep their saved library, so use Reset to get new defaults after an update.)
 
 ## How the counting works

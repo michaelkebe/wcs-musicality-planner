@@ -17,7 +17,7 @@ land on **phrase changes**, **small 1s** (the 1 of an 8-count inside a phrase) a
 
 ```bash
 npm test           # node --test test/   (must pass before any commit)
-npm run build      # -> dist/index.html (single self-contained file) + dist/wcs-musicality-planner.html
+npm run build      # -> dist/index.html (single self-contained file)
 npm start          # serve src/ at http://localhost:8080 (no build needed)
 npm run preview    # build, then serve dist/
 ```
@@ -200,18 +200,18 @@ Besides the everything file (`wcs-musicality.json`), each item can be saved on i
 
 ### Persistence & loading order (`loadInitial`)
 
-1. JSON inside `<script id="embedded-data">` (from files made with "Save app + data"),
+1. JSON inside `<script id="embedded-data">` (legacy offline copies from the removed "Save app + data"
+   button still load their data; new builds embed `null`),
 2. localStorage key `STORAGE_KEY` (if storage is available, probed safely),
 3. `defaultState()`: `DEFAULT_PATTERNS`, the curated `DEFAULT_SONGS` and `DEFAULT_CHOREOGRAPHIES`.
 
 `DEFAULT_PATTERNS`, `DEFAULT_SONGS` and `DEFAULT_CHOREOGRAPHIES` (top of `app.js`) are curated by the
 maintainer: names, lengths, hit points/sections, tempos and **fixed IDs**. Don't change them on your own, since
 exported files reference the IDs. `defaultState()` selects "Devil in a Dress" (`currentSong`) and
-"Classic 6-6-6-6-8" (`currentChoreo`). The logic tests mirror the pattern lengths/hits, so update them together.
+"Classic 6-6-6-8" (`currentChoreo`). The logic tests mirror the pattern lengths/hits, so update them together.
 
-"Save app + data" clones the live document, so it only works because the build produces **one self-contained
-file**. Don't split the build output into multiple files or load external resources (CDNs, fonts) at runtime.
-The app has to work offline from `file://`.
+The build produces **one self-contained file** so the app works offline from `file://`. Don't split the build
+output into multiple files or load external resources (CDNs, fonts) at runtime.
 
 ## Build & versioning
 
@@ -236,8 +236,7 @@ The tag name is the app version; a change without a new tag is not a release. Th
    `deploy.yml` (tags `v*`), or a manual `workflow_dispatch`; it verifies package/lock versions,
    runs `npm ci` + `npm run build` (version from the tag, or `package.json` on a manual run), and
    deploys `dist/` to `https://<user>.github.io/<repo>/`.
-4. The workflow does **not** run the tests (step 2 does) and creates **no** GitHub Release;
-   `dist/wcs-musicality-planner.html` is served as a standalone file next to the app.
+4. The workflow does **not** run the tests (step 2 does) and creates **no** GitHub Release.
 5. Tags are never reused: for a bad release, cut a new patch version. Re-run a failed deploy from the
    Actions tab. The `github-pages` environment must allow tags `v*` (see README).
 
@@ -251,7 +250,7 @@ Don't bump `version`, commit release metadata or create tags unless the maintain
 - UI code has no automated tests. Before finishing, run `npm test && npm run build` and, if you can, open
   `dist/index.html` and check: metronome play/stop/Space, click-to-seek while playing, playhead and follow, tempo changes while playing,
   add/reorder/delete patterns, R&G/Ext toggles, song sections, pattern editor,
-  export → import round trip, reload (autosave), "Save app + data" file opens with its data.
+  export → import round trip, reload (autosave), and a legacy "Save app + data" file still opens with its data.
 
 ## Conventions & guardrails
 

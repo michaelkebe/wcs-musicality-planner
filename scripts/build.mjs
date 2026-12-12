@@ -1,5 +1,5 @@
 // Builds dist/index.html: a single self-contained file (CSS + JS inlined).
-// Single-file output keeps "Save app + data" working offline.
+// A single file keeps the app working offline from file://.
 // Version: $APP_VERSION, else the git tag (GITHUB_REF_NAME, e.g. v1.2.3), else package.json.
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -35,7 +35,6 @@ const dist = join(root, 'dist');
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
 writeFileSync(join(dist, 'index.html'), html);
-writeFileSync(join(dist, 'wcs-musicality-planner.html'), html); // standalone download / release asset
 writeFileSync(join(dist, '.nojekyll'), '');
 writeFileSync(join(dist, 'version.txt'), version + '\n');
 
