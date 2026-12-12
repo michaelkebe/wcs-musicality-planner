@@ -14,7 +14,7 @@ const PALETTE = ['#4f8cff','#ff7a59','#2bb673','#a463f2','#f5b700','#00a8a8','#e
 const uid = () => Math.random().toString(36).slice(2, 10);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 
-/* Default pattern library. IDs are fixed so exported sequences that use the
+/* Default pattern library. IDs are fixed so exported choreographies that use the
    defaults stay linked to them across devices and versions. */
 const DEFAULT_PATTERNS = [
   { id: '1kb3p9v4', name: "Sugar Push", len: 6, hits: [5], color: '#4f8cff', note: "" },
@@ -36,21 +36,21 @@ function defaultState() {
   const id = (n) => patterns.find(p => p.name === n).id;
   const item = (n, rg = false, ext = 0) => ({ uid: uid(), pid: id(n), rg, ext });
   // 6+6+6+6+8 = 32 counts: lands on the phrase, but no hit point hits a 1.
-  const s1 = { id: uid(), name: 'Classic 6-6-6-6-8', start: 1, items: [
+  const c1 = { id: uid(), name: 'Classic 6-6-6-6-8', start: 1, items: [
     item('Sugar Push'), item('Left Side Pass'), item('Underarm Turn'), item('Inside Turn'), item('Whip')
   ] };
   // R&G shifts everything by 2: Left Side Pass 5 -> small 1 (count 9),
   // Free Spin 3 -> small 1 (count 25), Whip 5 -> phrase change (count 33).
-  const s2 = { id: uid(), name: 'Rock & Go: whip on the phrase', start: 1, items: [
+  const c2 = { id: uid(), name: 'Rock & Go: whip on the phrase', start: 1, items: [
     item('Sugar Push', true), item('Left Side Pass'), item('Sugar Tuck'), item('Inside Turn'), item('Free Spin'), item('Whip')
   ] };
   const song = { id: uid(), name: 'Song 1', bpm: 100, sections: [1, 2, 3, 4].map(() => ({ type: 'phrase', len: 32 })) };
   return {
-    version: 2,
+    version: 3,
     patterns,
     songs: [song],
-    sequences: [s2, s1],
-    current: s2.id,
+    choreographies: [c2, c1],
+    currentChoreo: c2.id,
     currentSong: song.id,
     settings: { showFives: false, onlyTargets: false, volume: 0.7, loop: true, follow: true, hitSound: false, accentFives: false }
   };
@@ -81,13 +81,13 @@ function loadInitial() {
 }
 function validState(d) {
   return !!d && typeof d === 'object' && !Array.isArray(d) &&
-    Array.isArray(d.patterns) && Array.isArray(d.sequences) &&
+    Array.isArray(d.patterns) && (Array.isArray(d.choreographies) || Array.isArray(d.sequences)) &&
     (Array.isArray(d.songs) || Array.isArray(d.song));
 }
 /* Imported JSON is untrusted user data. Ids and uids end up inside data-… attributes and colors
    in inline styles, so normalize() validates them instead of trusting the file: ids must be
    simple tokens, colors must be hex, numbers are clamped. An unsafe or duplicate id gets a fresh
-   one, and sequence items follow their pattern. */
+   one, and choreography items follow their pattern. */
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const COLOR_RE = /^#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?$/;
 function safeNumber(v, dflt) {
@@ -141,13 +141,19 @@ function normalize(d) {
       note: p.note == null ? '' : String(p.note)
     };
   });
-  if (!d.sequences.length) d.sequences.push({ id: uid(), name: 'Sequence 1', start: 1, items: [] });
-  const usedSeqIds = new Set();
-  d.sequences = d.sequences.filter(s => s && typeof s === 'object' && !Array.isArray(s)).map(s => {
+  // v1/v2 files call these `sequences` / `current`; the app calls them choreographies now.
+  const rawChoreos = Array.isArray(d.choreographies) ? d.choreographies
+    : Array.isArray(d.sequences) ? d.sequences : [];
+  delete d.sequences;
+  const rawCurrent = d.currentChoreo != null ? d.currentChoreo : d.current;
+  delete d.current;
+  if (!rawChoreos.length) rawChoreos.push({ id: uid(), name: 'Choreography 1', start: 1, items: [] });
+  const usedChoreoIds = new Set();
+  d.choreographies = rawChoreos.filter(s => s && typeof s === 'object' && !Array.isArray(s)).map(s => {
     const usedUids = new Set();
     const items = (Array.isArray(s.items) ? s.items : []).filter(it => it && typeof it === 'object' && !Array.isArray(it));
     return {
-      id: safeId(s.id, usedSeqIds),
+      id: safeId(s.id, usedChoreoIds),
       name: s.name == null ? '' : String(s.name),
       start: clampInt(s.start, 1, 512, 1),
       items: items.map(it => {
@@ -161,8 +167,9 @@ function normalize(d) {
       })
     };
   });
-  if (!d.sequences.length) d.sequences = [{ id: uid(), name: 'Sequence 1', start: 1, items: [] }];
-  if (!d.sequences.some(s => s.id === d.current)) d.current = d.sequences[0].id;
+  if (!d.choreographies.length) d.choreographies = [{ id: uid(), name: 'Choreography 1', start: 1, items: [] }];
+  d.currentChoreo = rawCurrent;
+  if (!d.choreographies.some(c => c.id === d.currentChoreo)) d.currentChoreo = d.choreographies[0].id;
   // A song structure is a named list of sections. Files from v1 store one flat `song` array.
   const rawSongs = Array.isArray(d.songs) ? d.songs
     : Array.isArray(d.song) ? [{ name: 'Song 1', sections: d.song }] : [];
@@ -176,16 +183,16 @@ function normalize(d) {
   }));
   if (!d.songs.length) d.songs = [{ id: uid(), name: 'Song 1', bpm: legacyBpm, sections: [{ type: 'phrase', len: 32 }] }];
   if (!d.songs.some(s => s.id === d.currentSong)) d.currentSong = d.songs[0].id;
-  d.version = 2;
+  d.version = 3;
   return d;
 }
 
 function clampBpm(v) { return Math.max(40, Math.min(220, Math.round(+v || 100))); }
 
 let state = loadInitial();
-let ui = { tab: 'patterns', sel: null, dragUid: null, dirty: false, delSeqArm: false, delSongArm: false, resetArm: false, clearArm: false };
+let ui = { tab: 'patterns', sel: null, dragUid: null, dirty: false, delChoreoArm: false, delSongArm: false, resetArm: false, choreoClearArm: false };
 const patMap = () => Object.fromEntries(state.patterns.map(p => [p.id, p]));
-const curSeq = () => state.sequences.find(s => s.id === state.current);
+const curChoreo = () => state.choreographies.find(c => c.id === state.currentChoreo);
 const curSong = () => state.songs.find(s => s.id === state.currentSong) || state.songs[0];
 const songLen = () => curSong().sections.reduce((a, s) => a + s.len, 0);
 function changed() { ui.dirty = true; persist(); render(); }
@@ -210,8 +217,8 @@ function focusSelector(el) {
 }
 let renderedTab = null;
 function render() {
-  const seq = curSeq(); const pm = patMap();
-  const tl = computeTimeline(seq, pm);
+  const choreo = curChoreo(); const pm = patMap();
+  const tl = computeTimeline(choreo, pm);
   const music = buildMusic(curSong().sections, tl.endG);
   const app = document.getElementById('app');
   // render() replaces #app, which would reset the sidebar scroll on every edit (e.g. the song
@@ -232,16 +239,16 @@ function render() {
       <button data-a="song-del" title="Delete song structure" ${ui.delSongArm ? 'class="armed"' : ''}>${ui.delSongArm ? 'Delete?' : '✕'}</button>
     </span>
     <span class="libgroup">
-      <span class="lbl">Sequence</span>
-      <select id="seqSel" title="Sequence">${state.sequences.map(s => `<option value="${esc(s.id)}" ${s.id === state.current ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
-      <button data-a="seq-new" title="New sequence">＋</button>
-      <button data-a="seq-dup" title="Duplicate sequence">⧉</button>
-      <button data-a="seq-ren" title="Rename sequence">✎</button>
-      <button data-a="seq-del" title="Delete sequence" ${ui.delSeqArm ? 'class="armed"' : ''}>${ui.delSeqArm ? 'Delete?' : '✕'}</button>
+      <span class="lbl">Choreography</span>
+      <select id="choreoSel" title="Choreography">${state.choreographies.map(c => `<option value="${esc(c.id)}" ${c.id === state.currentChoreo ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+      <button data-a="choreo-new" title="New choreography">＋</button>
+      <button data-a="choreo-dup" title="Duplicate choreography">⧉</button>
+      <button data-a="choreo-ren" title="Rename choreography">✎</button>
+      <button data-a="choreo-del" title="Delete choreography" ${ui.delChoreoArm ? 'class="armed"' : ''}>${ui.delChoreoArm ? 'Delete?' : '✕'}</button>
     </span>
     <span class="grow"></span>
     <span class="topactions">
-      <button data-a="reset" title="Restore the default patterns, songs and sequences">${ui.resetArm ? 'Click again to reset' : 'Reset'}</button>
+      <button data-a="reset" title="Restore the default patterns, songs and choreographies">${ui.resetArm ? 'Click again to reset' : 'Reset'}</button>
       <button data-a="import">Import</button>
       <button data-a="export" title="Download everything as one JSON file">Export all${ui.dirty ? ' •' : ''}</button>
       <button data-a="saveapp" title="Download this app with all your data baked in">Save app + data</button>
@@ -257,7 +264,7 @@ function render() {
       ${ui.tab === 'patterns' ? renderLibrary(tl, music) : ui.tab === 'song' ? renderSong() : renderHelp()}
     </aside>
     <main>
-      ${renderSequence(seq, tl, music)}
+      ${renderChoreography(choreo, tl, music)}
       <div class="panel" style="margin-top:14px">${renderGrid(tl, music)}</div>
       <div class="panel" style="margin-top:14px">${renderHits(tl, music)}</div>
     </main>
@@ -284,7 +291,7 @@ function nextFit(p, tl, music) {
 function renderLibrary(tl, music) {
   return `
   <h2>Pattern library <span class="grow"></span><button class="sm primary" data-a="pat-new">+ Pattern</button></h2>
-  <div class="small muted" style="margin-bottom:8px">Click a pattern to add it to the sequence. The badges show where each hit point would land if you added the pattern <b>next</b>.</div>
+  <div class="small muted" style="margin-bottom:8px">Click a pattern to add it to the choreography. The badges show where each hit point would land if you added the pattern <b>next</b>.</div>
   ${state.patterns.map(p => {
     const nf = nextFit(p, tl, music);
     return `<div class="pcard" style="--c:${p.color}">
@@ -312,7 +319,7 @@ function renderSong() {
     <span class="name">${esc(song.name)}</span>
     <button class="sm" data-a="song-exp" title="Download this song structure as a JSON file">Export song</button>
   </div>
-  <div class="small muted" style="margin-bottom:8px">Build the song from sections. Count 1 of a phrase is a <b>phrase change</b>, count 1 of a break is a <b>break</b>, and every other 1 of an 8-count is a <b>small 1</b>. The song keeps going with 32-count phrases if your sequence runs past the end.</div>
+  <div class="small muted" style="margin-bottom:8px">Build the song from sections. Count 1 of a phrase is a <b>phrase change</b>, count 1 of a break is a <b>break</b>, and every other 1 of an 8-count is a <b>small 1</b>. The song keeps going with 32-count phrases if your choreography runs past the end.</div>
   ${song.sections.map((s, i) => `
     <div class="srow">
       <span class="small muted" style="width:18px">${i + 1}</span>
@@ -342,20 +349,20 @@ function renderSong() {
 function renderHelp() {
   return `<div class="small" style="line-height:1.5">
   <p><b>Patterns</b> have a name, a length (6, 8, 10 …) and <b>hit points</b>, the pattern counts that can hit a 1 in the music (e.g. a whip on 3 or 5).</p>
-  <p><b>Sequence:</b> click patterns to add them. Drag the cards (or use ◀ ▶) to reorder them.</p>
+  <p><b>Choreography:</b> click patterns to add them. Drag the cards (or use ◀ ▶) to reorder them.</p>
   <p><b>R&amp;G (Rock &amp; Go):</b> the pattern skips its last count (rock instead of anchor) and the next pattern starts on its 2. That's 2 counts shorter in total.</p>
   <p><b>Ext:</b> extends the pattern by +2 or +4 counts (e.g. an anchor extension).</p>
-  <p><b>Start at count:</b> moves the whole sequence, e.g. to start on count 5 or in the second 8-count.</p>
+  <p><b>Start at count:</b> moves the whole choreography, e.g. to start on count 5 or in the second 8-count.</p>
   <p><b>Grid:</b> one row is an 8-count. The colored line on top marks the music: <span class="bdg phrase">Phrase change</span> <span class="bdg small1">Small 1</span> <span class="bdg break">Break</span>. Potential hit points of a pattern are underlined with dots. When one lands on a target, the cell gets a gold ribbon in its top left corner (it flashes when the metronome plays that beat): <b>PC</b> = phrase change, <b>1</b> = small 1, <b>BRK</b> = break.</p>
   <p><b>Count-in</b> (button next to Play, or key <b>C</b>): works like Tap and Play together. Tap it on the beat like a dance teacher counting in: <b>5, 6, 7, 8, 1</b>. Each tap sounds a wood block; the taps set the tempo, and on the <b>1</b> playback starts right away at that tempo. It always leads into a 1: if the start point (e.g. a selected pattern) isn't on a 1, playback starts at the 1 of that 8-count, which is outlined while you count. A pause of more than 2 s starts over, <b>Esc</b> cancels.</p>
   <p><b>Jump while playing:</b> while the metronome runs, click any beat in the song and playback continues from that beat right away.</p>
   <p><b>Down / up beats:</b> odd beats (1, 3, 5, 7) are down beats, even beats (2, 4, 6, 8) are up beats. Up beats are shaded very lightly in the grid, and while playing you see "down" or "up" next to the count.</p>
   <p><b>Metronome</b> (bar at the bottom): <b>Space</b> starts and stops it. Every <b>1</b> has a higher pitch, and phrase changes and breaks are highest. The current count is highlighted in the grid. Playback always covers the whole song, and the tempo belongs to the song: switching song structures switches the BPM. If a pattern is selected, playback starts at that pattern. <b>Tap</b> sets the current song's tempo from your taps.</p>
-  <p><b>Saving:</b> ${storage ? 'your work is saved automatically in this browser.' : 'this browser does not allow local storage, so changes are lost on reload.'} The <b>Song</b> and <b>Sequence</b> menus at the top hold several named songs and sequences. <b>Export all</b> writes one JSON file with everything; the ⤓ button on a pattern card, <b>Export song</b> and <b>Export sequence</b> save just that item. <b>Import</b> accepts any of these files, and a sequence file brings the patterns it uses. <b>Save app + data</b> makes an offline HTML file with your data inside.</p>
+  <p><b>Saving:</b> ${storage ? 'your work is saved automatically in this browser.' : 'this browser does not allow local storage, so changes are lost on reload.'} The <b>Song</b> and <b>Choreography</b> menus at the top hold several named songs and choreographies. <b>Export all</b> writes one JSON file with everything; the ⤓ button on a pattern card, <b>Export song</b> and <b>Export choreography</b> save just that item. <b>Import</b> accepts any of these files, and a choreography file brings the patterns it uses. <b>Save app + data</b> makes an offline HTML file with your data inside.</p>
   </div>`;
 }
 
-function renderSequence(seq, tl, music) {
+function renderChoreography(choreo, tl, music) {
   const pm = patMap();
   const end = music.counts[tl.endG];
   let toPhrase = null;
@@ -366,16 +373,16 @@ function renderSequence(seq, tl, music) {
   const cnt = t => hitsAll.filter(x => x === t).length;
   const plByUid = Object.fromEntries(tl.placements.map(pl => [pl.uid, pl]));
   return `<div class="panel">
-    <div class="seqbar">
-      <h2 style="margin:0">Sequence</h2>
-      ${ui.renaming ? `<input id="renameInp" type="text" value="${esc(seq.name)}"> <button class="sm primary" data-a="ren-ok">OK</button>` : `<span class="muted">${esc(seq.name)}</span>`}
+    <div class="choreobar">
+      <h2 style="margin:0">Choreography</h2>
+      ${ui.choreoRenaming ? `<input id="choreoRenameInp" type="text" value="${esc(choreo.name)}"> <button class="sm primary" data-a="choreo-ren-ok">OK</button>` : `<span class="muted">${esc(choreo.name)}</span>`}
       <span style="flex:1"></span>
-      <label class="small muted">Start at count <input type="number" min="1" max="512" value="${seq.start}" data-a="seq-start" style="width:68px"></label>
-      ${seq.items.length ? `<button class="sm" data-a="seq-exp" title="Download this sequence as a JSON file (with the patterns it uses)">Export sequence</button>` : ''}
-      ${seq.items.length ? `<button class="sm danger" data-a="seq-clear">${ui.clearArm ? 'Click again to clear' : 'Clear'}</button>` : ''}
+      <label class="small muted">Start at count <input type="number" min="1" max="512" value="${choreo.start}" data-a="choreo-start" style="width:68px"></label>
+      ${choreo.items.length ? `<button class="sm" data-a="choreo-exp" title="Download this choreography as a JSON file (with the patterns it uses)">Export choreography</button>` : ''}
+      ${choreo.items.length ? `<button class="sm danger" data-a="choreo-clear">${ui.choreoClearArm ? 'Click again to clear' : 'Clear'}</button>` : ''}
     </div>
     <div class="strip" id="strip">
-      ${seq.items.length ? seq.items.map((it, i) => {
+      ${choreo.items.length ? choreo.items.map((it, i) => {
         const p = pm[it.pid]; const pl = plByUid[it.uid];
         if (!p) return `<div class="chip" data-uid="${it.uid}" style="--c:#999"><div class="t">Missing pattern</div><div class="b"><button class="sm danger" data-a="it-del" data-uid="${it.uid}">✕</button></div></div>`;
         const n = pl ? pl.counts.length : 0;
@@ -395,7 +402,7 @@ function renderSequence(seq, tl, music) {
       }).join('') : `<div class="empty">Empty. Click a pattern in the library to add it.</div>`}
     </div>
     <div class="stats">
-      <div class="stat"><div class="k">Total counts</div><div class="v">${tl.endG - (seq.start - 1)} <small>from count ${seq.start}</small></div></div>
+      <div class="stat"><div class="k">Total counts</div><div class="v">${tl.endG - (choreo.start - 1)} <small>from count ${choreo.start}</small></div></div>
       <div class="stat"><div class="k">Next pattern starts at</div><div class="v">count ${tl.endG + 1}${tl.prevRG ? ' <small>(on its 2, R&G)</small>' : ''}<br><small>${posText(end)}</small></div></div>
       <div class="stat"><div class="k">Counts to next phrase change</div><div class="v">${toPhrase === 0 ? '0 <small>✓ on the phrase</small>' : toPhrase} <small>${toOne === 0 ? '· on a 1' : '· ' + toOne + ' to next 1'}</small></div></div>
       <div class="stat"><div class="k">Hits</div><div class="v"><span class="bdg phrase">${cnt('phrase')} PC</span> <span class="bdg small1">${cnt('small1')} small 1</span>${curSong().sections.some(s => s.type === 'break') ? ` <span class="bdg break">${cnt('break')} break</span>` : ''}${state.settings.showFives ? ` <span class="bdg five">${cnt('five')} 5s</span>` : ''}</div></div>
@@ -507,10 +514,10 @@ const LOOKAHEAD = 0.12, TICK_MS = 25;
 const metro = { ctx: null, master: null, bus: null, playing: false, timer: null, raf: null, g: 0, nextTime: 0, queue: [], curG: -1, endAt: null, range: null, taps: [], noise: null };
 
 function metroCalc() {
-  const seq = curSeq(); const song = curSong(); const tl = computeTimeline(seq, patMap());
+  const choreo = curChoreo(); const song = curSong(); const tl = computeTimeline(choreo, patMap());
   const music = buildMusic(song.sections, tl.endG);
   const totalCounts = songLen();
-  return { seq, tl, music, songLen: totalCounts, bpm: song.bpm };
+  return { choreo, tl, music, songLen: totalCounts, bpm: song.bpm };
 }
 function hitAt(tl, g) {
   for (const pl of tl.placements) for (const h of pl.hits) if (h.g === g) return true;
@@ -564,9 +571,9 @@ function playHit(t) {
 }
 function metroSchedule() {
   const ctx = metro.ctx; if (!ctx || !metro.playing) return;
-  const { seq, tl, music, songLen, bpm } = metroCalc();
+  const { choreo, tl, music, songLen, bpm } = metroCalc();
   // Re-read the range so edits during playback (patterns, song, tempo) take effect.
-  const live = playRange('song', music, tl, seq, songLen, null);
+  const live = playRange('song', music, tl, choreo, songLen, null);
   metro.range.start = live.start; metro.range.end = live.end;
   if (metro.g >= live.end) metro.g = live.start; // counts before start are allowed (lead-in after a seek)
   while (metro.endAt == null && metro.nextTime < ctx.currentTime + LOOKAHEAD) {
@@ -606,8 +613,8 @@ function newBus() {
 // Jump playback to song count g (0-based) right away. Returns true if it jumped.
 function metroSeek(g) {
   if (!metro.playing || !metro.ctx) return false;
-  const { seq, tl, music, songLen } = metroCalc();
-  const r = playRange('song', music, tl, seq, songLen, null);
+  const { choreo, tl, music, songLen } = metroCalc();
+  const r = playRange('song', music, tl, choreo, songLen, null);
   const target = seekTarget(r, g);
   if (target == null) { toast('That beat is outside the song.'); return false; }
   unlockAudio();
@@ -621,10 +628,10 @@ function metroSeek(g) {
 function metroStart(opts = {}) {
   const ctx = ensureAudio(); if (!ctx) return;
   if (ctx.state === 'suspended') ctx.resume();
-  const { seq, tl, music, songLen } = metroCalc();
+  const { choreo, tl, music, songLen } = metroCalc();
   let fromG = null;
   if (ui.sel) { const pl = tl.placements.find(p => p.uid === ui.sel); if (pl) fromG = pl.start; }
-  metro.range = playRange('song', music, tl, seq, songLen, fromG);
+  metro.range = playRange('song', music, tl, choreo, songLen, fromG);
   metro.g = metro.range.first; metro.queue = []; metro.endAt = null; metro.curG = -1;
   // A count-in passes the exact start (may be earlier than the selected pattern).
   if (opts.fromG != null && opts.fromG >= 0 && opts.fromG < metro.range.end) metro.g = opts.fromG;
@@ -662,10 +669,10 @@ function metroToggle() { if (metro.playing) metroStop(); else metroStart(); }
 const ci = { taps: [], target: -1, timer: null };
 function countInActive() { return ci.taps.length > 0; }
 function countInStart() {
-  const { seq, tl, music, songLen } = metroCalc();
+  const { choreo, tl, music, songLen } = metroCalc();
   let fromG = null;
   if (ui.sel) { const pl = tl.placements.find(p => p.uid === ui.sel); if (pl) fromG = pl.start; }
-  const r = playRange('song', music, tl, seq, songLen, fromG);
+  const r = playRange('song', music, tl, choreo, songLen, fromG);
   return countInTarget(music, r.first); // always lead into a 1
 }
 function metroCountIn(at) {
@@ -897,11 +904,11 @@ const FILE_APP = 'wcs-musicality-planner';
 function slug(s) {
   return String(s || 'item').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'item';
 }
-function patternBundle(p) { return { app: FILE_APP, kind: 'pattern', version: 2, pattern: p }; }
-function songBundle(s) { return { app: FILE_APP, kind: 'song', version: 2, song: s }; }
-function sequenceBundle(seq) {
-  const used = [...new Set(seq.items.map(it => it.pid))];
-  return { app: FILE_APP, kind: 'sequence', version: 2, sequence: seq, patterns: used.map(pid => state.patterns.find(p => p.id === pid)).filter(Boolean) };
+function patternBundle(p) { return { app: FILE_APP, kind: 'pattern', version: 3, pattern: p }; }
+function songBundle(s) { return { app: FILE_APP, kind: 'song', version: 3, song: s }; }
+function choreographyBundle(choreo) {
+  const used = [...new Set(choreo.items.map(it => it.pid))];
+  return { app: FILE_APP, kind: 'choreography', version: 3, choreography: choreo, patterns: used.map(pid => state.patterns.find(p => p.id === pid)).filter(Boolean) };
 }
 /* Every export uses the same preview modal: download or copy the JSON, whichever works. */
 function exportPayload(title, filename, obj, full) {
@@ -919,12 +926,12 @@ function openExport() { exportPayload('Export everything', 'wcs-musicality.json'
 function openImport() {
   document.getElementById('modal-root').innerHTML = `<div class="ov" data-a="ov"><div class="modal">
     <h3>Import</h3>
-    <p class="small muted">Works with an everything file, a single pattern, a song structure or a sequence. A sequence file brings the patterns it uses.</p>
+    <p class="small muted">Works with an everything file, a single pattern, a song structure or a choreography. A choreography file brings the patterns it uses.</p>
     <div class="f"><label>From file (.json)</label><input type="file" id="impFile" accept=".json,application/json"></div>
     <div class="f"><label>…or paste JSON</label><textarea id="impTxt" rows="9" placeholder='{"app": "...", "kind": "pattern", ...}'></textarea></div>
     <div class="f"><label>Mode for an everything file</label>
       <label class="chk"><input type="radio" name="impMode" value="replace" checked> Replace everything</label>
-      <label class="chk"><input type="radio" name="impMode" value="merge"> Merge (add patterns, songs and sequences, keep the current ones)</label></div>
+      <label class="chk"><input type="radio" name="impMode" value="merge"> Merge (add patterns, songs and choreographies, keep the current ones)</label></div>
     <div class="mfoot"><span class="grow"></span><button data-a="m-close">Cancel</button><button class="primary" data-a="do-import">Import</button></div>
   </div></div>`;
   document.getElementById('impFile').onchange = ev => {
@@ -936,24 +943,24 @@ function importKind(d) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
   if (d.kind === 'pattern') return 'pattern';
   if (d.kind === 'song') return 'song';
-  if (d.kind === 'sequence') return 'sequence';
+  if (d.kind === 'choreography' || d.kind === 'sequence') return 'choreography'; // 'sequence' = old files
   return validState(d) ? 'all' : null;
 }
 // Wrap a single item in a state-shaped shell so the same normalize() validates it.
 function normalizeOne(kind, d) {
-  const base = { version: 2, settings: {}, patterns: [], sequences: [], songs: [] };
+  const base = { version: 3, settings: {}, patterns: [], choreographies: [], songs: [] };
   if (kind === 'pattern') base.patterns = [d.pattern];
-  if (kind === 'sequence') { base.patterns = Array.isArray(d.patterns) ? d.patterns : []; base.sequences = [d.sequence]; }
+  if (kind === 'choreography') { base.patterns = Array.isArray(d.patterns) ? d.patterns : []; base.choreographies = [d.choreography || d.sequence]; }
   if (kind === 'song') base.songs = [d.song];
   return normalize(base);
 }
 /* Adds the imported item(s) to the live state. Items are matched by ID: an imported pattern
-   updates the one with the same ID, while a sequence or song with a known ID gets a fresh one. */
+   updates the one with the same ID, while a choreography or song with a known ID gets a fresh one. */
 function importPayload(d, mode) {
   const kind = importKind(d);
   if (!kind) { toast('This file is not a planner export'); return null; }
   if (kind !== 'all') {
-    const ok = { pattern: d.pattern, song: d.song, sequence: d.sequence }[kind];
+    const ok = { pattern: d.pattern, song: d.song, choreography: d.choreography || d.sequence }[kind];
     if (!ok || typeof ok !== 'object' || Array.isArray(ok)) { toast(`No ${kind} in that file`); return null; }
     const nd = normalizeOne(kind, d);
     if (kind === 'pattern') {
@@ -964,14 +971,14 @@ function importPayload(d, mode) {
       ui.tab = 'patterns';
       return (i >= 0 ? 'Updated pattern ' : 'Imported pattern ') + `"${p.name}"`;
     }
-    if (kind === 'sequence') {
-      if (!nd.sequences.length) { toast('No sequence in that file'); return null; }
+    if (kind === 'choreography') {
+      if (!nd.choreographies.length) { toast('No choreography in that file'); return null; }
       let added = 0;
       nd.patterns.forEach(p => { if (!state.patterns.some(x => x.id === p.id)) { state.patterns.push(p); added++; } });
-      const seq = nd.sequences[0];
-      if (state.sequences.some(s => s.id === seq.id)) seq.id = uid();
-      state.sequences.push(seq); state.current = seq.id; ui.sel = null;
-      return `Imported sequence "${seq.name}"` + (added ? ` (+${added} pattern${added === 1 ? '' : 's'})` : '');
+      const choreo = nd.choreographies[0];
+      if (state.choreographies.some(c => c.id === choreo.id)) choreo.id = uid();
+      state.choreographies.push(choreo); state.currentChoreo = choreo.id; ui.sel = null;
+      return `Imported choreography "${choreo.name}"` + (added ? ` (+${added} pattern${added === 1 ? '' : 's'})` : '');
     }
     if (!nd.songs.length) { toast('No song structure in that file'); return null; }
     const song = nd.songs[0];
@@ -983,8 +990,8 @@ function importPayload(d, mode) {
   if (mode === 'merge') {
     const pids = new Set(state.patterns.map(p => p.id));
     nd.patterns.forEach(p => { if (!pids.has(p.id)) state.patterns.push(p); });
-    const sids = new Set(state.sequences.map(s => s.id));
-    nd.sequences.forEach(s => { if (sids.has(s.id)) s.id = uid(); state.sequences.push(s); });
+    const choreoIds = new Set(state.choreographies.map(c => c.id));
+    nd.choreographies.forEach(c => { if (choreoIds.has(c.id)) c.id = uid(); state.choreographies.push(c); });
     const songIds = new Set(state.songs.map(s => s.id));
     nd.songs.forEach(s => { if (songIds.has(s.id)) s.id = uid(); state.songs.push(s); });
     return 'Merged import';
@@ -1015,20 +1022,20 @@ function saveApp() {
 }
 
 /* ---------- EVENTS ---------- */
-function findItem(u) { const s = curSeq(); const i = s.items.findIndex(x => x.uid === u); return [s, i]; }
+function findItem(u) { const c = curChoreo(); const i = c.items.findIndex(x => x.uid === u); return [c, i]; }
 
 document.addEventListener('click', ev => {
   // Clicks on beats while playing (or right after a seek) only seek; they don't select patterns.
   if (ev.target.closest('.cell[data-g]') && (metro.playing || performance.now() - lastSeek < 800)) return;
   const el = ev.target.closest('[data-a]'); if (!el) return;
-  const a = el.dataset.a; const s = curSeq();
-  if (a !== 'seq-del' && ui.delSeqArm) { ui.delSeqArm = false; }
+  const a = el.dataset.a; const choreo = curChoreo();
+  if (a !== 'choreo-del' && ui.delChoreoArm) { ui.delChoreoArm = false; }
   if (a !== 'song-del' && ui.delSongArm) { ui.delSongArm = false; }
   if (a !== 'reset' && ui.resetArm) { ui.resetArm = false; }
-  if (a !== 'seq-clear' && ui.clearArm) { ui.clearArm = false; render(); }
+  if (a !== 'choreo-clear' && ui.choreoClearArm) { ui.choreoClearArm = false; render(); }
   switch (a) {
     case 'tab': ui.tab = el.dataset.v; render(); break;
-    case 'add': s.items.push({ uid: uid(), pid: el.dataset.id, rg: false, ext: 0 }); changed(); break;
+    case 'add': choreo.items.push({ uid: uid(), pid: el.dataset.id, rg: false, ext: 0 }); changed(); break;
     case 'pat-new': openPatternEditor(null); break;
     case 'pat-edit': openPatternEditor(el.dataset.id); break;
     case 'pat-exp': {
@@ -1043,19 +1050,19 @@ document.addEventListener('click', ev => {
       if (j < 0 || j >= q.items.length) break; [q.items[i], q.items[j]] = [q.items[j], q.items[i]]; changed(); break; }
     case 'it-dup': { const [q, i] = findItem(el.dataset.uid); q.items.splice(i + 1, 0, Object.assign({}, q.items[i], { uid: uid() })); changed(); break; }
     case 'it-del': { const [q, i] = findItem(el.dataset.uid); q.items.splice(i, 1); if (ui.sel === el.dataset.uid) ui.sel = null; changed(); break; }
-    case 'seq-exp': exportPayload('Export sequence', `wcs-sequence-${slug(s.name)}.json`, sequenceBundle(s)); break;
-    case 'seq-clear':
-      if (!ui.clearArm) { ui.clearArm = true; render(); break; }
-      ui.clearArm = false; s.items = []; ui.sel = null; changed(); toast('Sequence cleared'); break;
-    case 'seq-new': { const n = { id: uid(), name: 'Sequence ' + (state.sequences.length + 1), start: 1, items: [] }; state.sequences.push(n); state.current = n.id; ui.sel = null; changed(); break; }
-    case 'seq-dup': { const n = JSON.parse(JSON.stringify(s)); n.id = uid(); n.name = s.name + ' (copy)'; n.items.forEach(it => it.uid = uid()); state.sequences.push(n); state.current = n.id; changed(); break; }
-    case 'seq-ren': ui.renaming = true; render(); setTimeout(() => { const i = document.getElementById('renameInp'); if (i) { i.focus(); i.select(); } }, 0); break;
-    case 'ren-ok': { const i = document.getElementById('renameInp'); if (i && i.value.trim()) s.name = i.value.trim(); ui.renaming = false; changed(); break; }
-    case 'seq-del':
-      if (!ui.delSeqArm) { ui.delSeqArm = true; render(); break; }
-      ui.delSeqArm = false;
-      if (state.sequences.length <= 1) { s.items = []; s.name = 'Sequence 1'; }
-      else { state.sequences = state.sequences.filter(x => x.id !== s.id); state.current = state.sequences[0].id; }
+    case 'choreo-exp': exportPayload('Export choreography', `wcs-choreography-${slug(choreo.name)}.json`, choreographyBundle(choreo)); break;
+    case 'choreo-clear':
+      if (!ui.choreoClearArm) { ui.choreoClearArm = true; render(); break; }
+      ui.choreoClearArm = false; choreo.items = []; ui.sel = null; changed(); toast('Choreography cleared'); break;
+    case 'choreo-new': { const n = { id: uid(), name: 'Choreography ' + (state.choreographies.length + 1), start: 1, items: [] }; state.choreographies.push(n); state.currentChoreo = n.id; ui.sel = null; changed(); break; }
+    case 'choreo-dup': { const n = JSON.parse(JSON.stringify(choreo)); n.id = uid(); n.name = choreo.name + ' (copy)'; n.items.forEach(it => it.uid = uid()); state.choreographies.push(n); state.currentChoreo = n.id; changed(); break; }
+    case 'choreo-ren': ui.choreoRenaming = true; render(); setTimeout(() => { const i = document.getElementById('choreoRenameInp'); if (i) { i.focus(); i.select(); } }, 0); break;
+    case 'choreo-ren-ok': { const i = document.getElementById('choreoRenameInp'); if (i && i.value.trim()) choreo.name = i.value.trim(); ui.choreoRenaming = false; changed(); break; }
+    case 'choreo-del':
+      if (!ui.delChoreoArm) { ui.delChoreoArm = true; render(); break; }
+      ui.delChoreoArm = false;
+      if (state.choreographies.length <= 1) { choreo.items = []; choreo.name = 'Choreography 1'; }
+      else { state.choreographies = state.choreographies.filter(x => x.id !== choreo.id); state.currentChoreo = state.choreographies[0].id; }
       ui.sel = null; changed(); break;
     case 'sec-add': curSong().sections.push({ type: el.dataset.v, len: SECTION_TYPES[el.dataset.v].len }); changed(); break;
     case 'sec-del': { const secs = curSong().sections; if (secs.length > 1) { secs.splice(+el.dataset.i, 1); changed(); } break; }
@@ -1085,7 +1092,7 @@ document.addEventListener('click', ev => {
     case 'song-exp': exportPayload('Export song structure', `wcs-song-${slug(curSong().name)}.json`, songBundle(curSong())); break;
     case 'reset':
       if (!ui.resetArm) { ui.resetArm = true; render(); break; }
-      ui.resetArm = false; state = defaultState(); ui.sel = null; ui.songRenaming = false; ui.renaming = false; changed(); toast('Reset to defaults'); break;
+      ui.resetArm = false; state = defaultState(); ui.sel = null; ui.songRenaming = false; ui.choreoRenaming = false; changed(); toast('Reset to defaults'); break;
     case 'm-play': case 'm-tap': case 'm-count':
       // Pointer presses are handled on pointerdown (see PRESS_ACTIONS). Only keyboard
       // activation (Enter/Space on the focused button, ev.detail === 0) gets here.
@@ -1114,7 +1121,7 @@ document.addEventListener('click', ev => {
     case 'e-del':
       if (!edit.delArm) { syncEditFields(); edit.delArm = true; renderEditor(); break; }
       state.patterns = state.patterns.filter(p => p.id !== edit.id);
-      state.sequences.forEach(q => q.items = q.items.filter(it => it.pid !== edit.id));
+      state.choreographies.forEach(c => c.items = c.items.filter(it => it.pid !== edit.id));
       closeModal(); changed(); break;
     case 'e-save': {
       syncEditFields();
@@ -1128,9 +1135,9 @@ document.addEventListener('click', ev => {
 document.addEventListener('change', ev => {
   const el = ev.target;
   if (el.id === 'songSel') { state.currentSong = el.value; ui.sel = null; ui.songRenaming = false; changed(); if (metro.playing) metroRestart(); return; }
-  if (el.id === 'seqSel') { state.current = el.value; ui.sel = null; ui.renaming = false; ui.clearArm = false; changed(); return; }
+  if (el.id === 'choreoSel') { state.currentChoreo = el.value; ui.sel = null; ui.choreoRenaming = false; ui.choreoClearArm = false; changed(); return; }
   const a = el.dataset.a; if (!a) return;
-  if (a === 'seq-start') { curSeq().start = Math.max(1, Math.min(512, +el.value || 1)); changed(); }
+  if (a === 'choreo-start') { curChoreo().start = Math.max(1, Math.min(512, +el.value || 1)); changed(); }
   else if (a === 'sec-type') { const s = curSong().sections[+el.dataset.i]; s.type = el.value; s.len = SECTION_TYPES[el.value].len; changed(); }
   else if (a === 'sec-len') { curSong().sections[+el.dataset.i].len = Math.max(1, Math.min(128, +el.value || 8)); changed(); }
   else if (a === 'set-fives') { state.settings.showFives = el.checked; changed(); }
@@ -1176,7 +1183,7 @@ document.addEventListener('keydown', ev => {
       !ev.target.closest('input, textarea, select, [contenteditable]') && !document.querySelector('#modal-root .ov')) {
     ev.preventDefault(); metroCountIn();
   }
-  if (ev.key === 'Enter' && ev.target.id === 'renameInp') document.querySelector('[data-a="ren-ok"]').click();
+  if (ev.key === 'Enter' && ev.target.id === 'choreoRenameInp') document.querySelector('[data-a="choreo-ren-ok"]').click();
   if (ev.key === 'Enter' && ev.target.id === 'songRenameInp') document.querySelector('[data-a="song-ren-ok"]').click();
 });
 
@@ -1188,7 +1195,7 @@ function bindDnD() {
     ch.addEventListener('drop', e => {
       e.preventDefault(); ch.classList.remove('drag-over');
       const from = ui.dragUid, to = ch.dataset.uid; if (!from || from === to) return;
-      const s = curSeq(); const fi = s.items.findIndex(x => x.uid === from); const [it] = s.items.splice(fi, 1);
+      const s = curChoreo(); const fi = s.items.findIndex(x => x.uid === from); const [it] = s.items.splice(fi, 1);
       const ti = s.items.findIndex(x => x.uid === to); s.items.splice(ti, 0, it); ui.dragUid = null; changed();
     });
   });
@@ -1197,7 +1204,7 @@ function bindDnD() {
     strip.addEventListener('dragover', e => e.preventDefault());
     strip.addEventListener('drop', e => {
       if (e.target !== strip || !ui.dragUid) return;
-      const s = curSeq(); const fi = s.items.findIndex(x => x.uid === ui.dragUid); const [it] = s.items.splice(fi, 1); s.items.push(it); ui.dragUid = null; changed();
+      const s = curChoreo(); const fi = s.items.findIndex(x => x.uid === ui.dragUid); const [it] = s.items.splice(fi, 1); s.items.push(it); ui.dragUid = null; changed();
     });
   }
 }

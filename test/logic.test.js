@@ -39,7 +39,7 @@ test('8C R&G / 6C R&G / 6C R&G / 6C matches the table (20-count cycle)', () => {
   assert.deepEqual(counts(items), cycle([1,2,3,4,5,6,7, 2,3,4,5, 2,3,4,5, 2,3,4,5,6]));
 });
 
-test('Rock & Go shortens a sequence by 2 per R&G', () => {
+test('Rock & Go shortens a choreography by 2 per R&G', () => {
   const tl = computeTimeline({ start: 1, items: [item('six', true), item('six'), item('six'), item('eight'), item('eight')] }, PM);
   assert.equal(tl.endG, 32);
 });
@@ -49,7 +49,7 @@ test('Extension adds counts beyond the pattern length', () => {
   assert.deepEqual(tl.placements[0].counts.map(c => c.c), [1, 2, 3, 4, 5, 6, 7, 8]);
 });
 
-test('Start offset shifts the whole sequence', () => {
+test('Start offset shifts the whole choreography', () => {
   const tl = computeTimeline({ start: 5, items: [item('six')] }, PM);
   assert.equal(tl.placements[0].start, 4);
   assert.equal(tl.endG, 10);
@@ -74,7 +74,7 @@ test('music targets: phrase changes, small 1s, breaks, 5s', () => {
   assert.equal(targetOf(m.counts[4], true), 'five');
 });
 
-test('song is extended with virtual phrases when the sequence runs long', () => {
+test('song is extended with virtual phrases when the choreography runs long', () => {
   const m = buildMusic([{ type: 'phrase', len: 32 }], 100);
   assert.ok(m.counts.length >= 108);
   assert.equal(m.counts[64].target, 'phrase');
@@ -133,20 +133,20 @@ test('count-in always leads into the 1 of the 8-count', () => {
   assert.equal(countInTarget(m, 999), 999); // unknown counts are left alone
 });
 
-test('seek target: any drawn beat in song mode, up to the sequence end in sequence mode', () => {
+test('seek target: any drawn beat up to the end of the range', () => {
   const song = [{ type: 'phrase', len: 32 }, { type: 'phrase', len: 32 }];
-  const seq = { start: 9, items: [item('six'), item('eight')] }; // counts 9-22 -> g 8..21
-  const tl = computeTimeline(seq, PM);
+  const choreo = { start: 9, items: [item('six'), item('eight')] }; // counts 9-22 -> g 8..21
+  const tl = computeTimeline(choreo, PM);
   const m = buildMusic(song, tl.endG);
-  const songR = playRange('song', m, tl, seq, 64);
+  const songR = playRange('song', m, tl, choreo, 64);
   assert.equal(seekTarget(songR, 0), 0);
   assert.equal(seekTarget(songR, 63), 63);
   assert.equal(seekTarget(songR, 64), null);
-  const seqR = playRange('seq', m, tl, seq, 64);
-  assert.equal(seekTarget(seqR, 2), 2);      // lead-in before the sequence start
-  assert.equal(seekTarget(seqR, 21), 21);    // last count of the sequence
-  assert.equal(seekTarget(seqR, 22), null);  // after the end
-  assert.equal(seekTarget(seqR, -1), null);
+  const choreoR = playRange('choreo', m, tl, choreo, 64);
+  assert.equal(seekTarget(choreoR, 2), 2);      // lead-in before the choreography start
+  assert.equal(seekTarget(choreoR, 21), 21);    // last count of the choreography
+  assert.equal(seekTarget(choreoR, 22), null);  // after the end
+  assert.equal(seekTarget(choreoR, -1), null);
   assert.equal(seekTarget(null, 3), null);
 });
 
@@ -165,29 +165,29 @@ test('metronome click kinds: every 1 is accented, 5s only on request', () => {
   assert.equal(clickKind(undefined, false), 'beat');
 });
 
-test('play range: song mode covers the drawn timeline, sequence mode the sequence', () => {
+test('play range: song mode covers the drawn timeline, choreography mode the choreography', () => {
   const song = [{ type: 'phrase', len: 32 }, { type: 'phrase', len: 32 }];
-  const seq = { start: 5, items: [item('six'), item('eight')] };
-  const tl = computeTimeline(seq, PM);
+  const choreo = { start: 5, items: [item('six'), item('eight')] };
+  const tl = computeTimeline(choreo, PM);
   const m = buildMusic(song, tl.endG);
   assert.equal(displayEnd(m, tl.endG, 64), 64);
-  assert.deepEqual(playRange('song', m, tl, seq, 64), { start: 0, end: 64, first: 0 });
-  assert.deepEqual(playRange('seq', m, tl, seq, 64), { start: 4, end: 18, first: 4 });
-  assert.deepEqual(playRange('seq', m, tl, seq, 64, 10), { start: 4, end: 18, first: 10 });
-  assert.equal(playRange('seq', m, tl, seq, 64, 40).first, 4); // outside range -> start
+  assert.deepEqual(playRange('song', m, tl, choreo, 64), { start: 0, end: 64, first: 0 });
+  assert.deepEqual(playRange('choreo', m, tl, choreo, 64), { start: 4, end: 18, first: 4 });
+  assert.deepEqual(playRange('choreo', m, tl, choreo, 64, 10), { start: 4, end: 18, first: 10 });
+  assert.equal(playRange('choreo', m, tl, choreo, 64, 40).first, 4); // outside range -> start
 });
 
-test('a sequence ending exactly on a section boundary adds no virtual phrase', () => {
+test('a choreography ending exactly on a section boundary adds no virtual phrase', () => {
   const song = [{ type: 'phrase', len: 32 }, { type: 'phrase', len: 32 }];
-  const seq = { start: 1, items: repeat([['eight']], 8) }; // 64 counts: exactly the song
-  const tl = computeTimeline(seq, PM);
+  const choreo = { start: 1, items: repeat([['eight']], 8) }; // 64 counts: exactly the song
+  const tl = computeTimeline(choreo, PM);
   const m = buildMusic(song, tl.endG);
   assert.equal(tl.endG, 64);
   assert.equal(displayEnd(m, tl.endG, 64), 64);
-  assert.deepEqual(playRange('song', m, tl, seq, 64), { start: 0, end: 64, first: 0 });
+  assert.deepEqual(playRange('song', m, tl, choreo, 64), { start: 0, end: 64, first: 0 });
 });
 
-test('a virtual phrase is still drawn while the sequence runs past the song', () => {
+test('a virtual phrase is still drawn while the choreography runs past the song', () => {
   const song = [{ type: 'phrase', len: 32 }, { type: 'phrase', len: 32 }];
   const mid = { start: 1, items: repeat([['eight']], 8).concat([item('six')]) }; // 70 counts
   const tl = computeTimeline(mid, PM);
@@ -198,10 +198,10 @@ test('a virtual phrase is still drawn while the sequence runs past the song', ()
   assert.equal(displayEnd(m2, tl2.endG, 64), 96); // ends on the virtual phrase's boundary too
 });
 
-test('play range extends past the song when the sequence is longer', () => {
+test('play range extends past the song when the choreography is longer', () => {
   const song = [{ type: 'phrase', len: 32 }];
-  const seq = { start: 1, items: repeat([['eight']], 5) }; // 40 counts
-  const tl = computeTimeline(seq, PM);
+  const choreo = { start: 1, items: repeat([['eight']], 5) }; // 40 counts
+  const tl = computeTimeline(choreo, PM);
   const m = buildMusic(song, tl.endG);
-  assert.equal(playRange('song', m, tl, seq, 32).end, 64);
+  assert.equal(playRange('song', m, tl, choreo, 32).end, 64);
 });

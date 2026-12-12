@@ -1,13 +1,13 @@
 # WCS Musicality Planner
 
-Plan **West Coast Swing** pattern sequences and see which hit points land on **phrase changes** and **small 1s**.
+Plan **West Coast Swing** pattern choreographies and see which hit points land on **phrase changes** and **small 1s**.
 
 - Pattern library with name, length (3, 6, 8, 10 …), hit points, color and note (pre-filled, fully editable)
-- Sequences with **Rock & Go** (skip the last count, next pattern starts on its 2) and **extensions** (+2 / +4)
+- Choreographies with **Rock & Go** (skip the last count, next pattern starts on its 2) and **extensions** (+2 / +4)
 - Song structures: several named songs, each with its own tempo, built from phrases, half phrases, extra 8s and breaks
 - Timeline grid (one row = one 8-count); a potential hit point that lands on a phrase change, small 1 or break gets a gold corner ribbon (PC / 1 / BRK) that flashes when the metronome plays it; up beats (even) lightly shaded, down beats (odd) plain
 - **Metronome** with a moving playhead in the grid: higher pitch on every 1 (highest on phrase changes and breaks), tap tempo, loop, follow, optional hit-point sound. **Space** plays and stops it.
-- Autosave in the browser, plus JSON import/export (everything, or one pattern, song structure or sequence at a time) and a standalone offline HTML
+- Autosave in the browser, plus JSON import/export (everything, or one pattern, song structure or choreography at a time) and a standalone offline HTML
 
 Zero runtime dependencies, zero npm dependencies. Plain HTML/CSS/JS.
 
@@ -145,22 +145,23 @@ On phones, turn off silent mode if you hear nothing.
 ## Data & saving
 
 - On the deployed site, everything is **saved automatically** in your browser (localStorage).
-- The top bar keeps a **Song** menu and a **Sequence** menu: create, duplicate, rename and delete each one
-  next to its picker. All songs and sequences live side by side.
+- The top bar keeps a **Song** menu and a **Choreography** menu: create, duplicate, rename and delete each one
+  next to its picker. All songs and choreographies live side by side.
 - **Export all / Import** in the top bar: one JSON file to back up, move between devices or share everything.
 - **Single items**: the ⤓ button on a pattern card, **Export song** in the *Song structure* tab and
-  **Export sequence** next to the sequence save one item as its own JSON file. A song file carries its sections
-  and tempo; a sequence file carries the patterns it uses, so it works on another device. Import accepts any of
-  these files: a known pattern is updated, a new one is added, and a sequence brings its missing patterns along.
+  **Export choreography** next to the choreography save one item as its own JSON file. A song file carries its
+  sections and tempo; a choreography file carries the patterns it uses, so it works on another device. Import
+  accepts any of these files: a known pattern is updated, a new one is added, and a choreography brings its
+  missing patterns along.
 - **Save app + data**: downloads a single HTML file with your data inside, which works offline.
-- **Reset**: restores the default patterns, songs and sequences. (Existing browsers keep their saved library, so use Reset to get new defaults after an update.)
+- **Reset**: restores the default patterns, songs and choreographies. (Existing browsers keep their saved library, so use Reset to get new defaults after an update.)
 
 ## How the counting works
 
 - Song counts are grouped into 8-counts. Count 1 of a phrase is a **phrase change**, count 1 of a break is a **break**,
   and every other 1 of an 8-count is a **small 1**. Optionally 5s can count as targets too.
 - A pattern of length *L* runs counts 1…*L* (+ extension).
-- **Rock & Go** on a pattern: it ends on *L−1* (rock), and the next pattern starts on its **2**, so the sequence gets 2 counts shorter.
+- **Rock & Go** on a pattern: it ends on *L−1* (rock), and the next pattern starts on its **2**, so the choreography gets 2 counts shorter.
 - A hit point is a pattern count. It's a hit when that count lands on a target in the song.
 
 ## License

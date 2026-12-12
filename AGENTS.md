@@ -5,7 +5,7 @@ Guide for AI coding agents (and humans) working on this repo. Read this before c
 ## What this is
 
 **WCS Musicality Planner**: a static, single-page web app for West Coast Swing dancers. Users build
-sequences of 6-count / 8-count patterns and see which **hit points** (pattern counts such as "the 5 of a whip")
+choreographies of 6-count / 8-count patterns and see which **hit points** (pattern counts such as "the 5 of a whip")
 land on **phrase changes**, **small 1s** (the 1 of an 8-count inside a phrase) and **breaks** in the music.
 
 - Plain HTML/CSS/vanilla JS. **No framework, no bundler, no npm dependencies.** Keep it that way unless the
@@ -51,33 +51,33 @@ CHANGELOG.md       Release notes (Keep a Changelog). New entries go under "Unrel
   - count 1 of a `break` section → `'break'`
   - count 1 of an `extra8` section, or any other beat 1 → `'small1'`
   - beat 5 → `'five'` (only counts as a target when `settings.showFives` is on, see `targetOf`)
-- If the sequence runs past the song, `buildMusic` appends **virtual** 32-count phrases (`virtual: true`).
+- If the choreography runs past the song, `buildMusic` appends **virtual** 32-count phrases (`virtual: true`).
 - **Down / up beats**: odd beats of an 8-count are down beats, even beats are up beats (`beatFeel`, based on
   `beat`, not on `g`, so odd-length sections don't flip it). Grid cells get class `down`/`up` and `data-feel`.
   Up beats are shaded only barely (`.cell.up::before`); keep it subtle, as the maintainer asked.
   While playing, the current cell and the status line show "down"/"up".
 - **Pattern** has a length `len` (6, 8, 10 …) and counts `1…len`.
 - **Extension** `ext` (0, 2, 4) adds counts `len+1 … len+ext`.
-- **Rock & Go** (`rg: true` on a sequence item): the pattern ends on its last count **minus 1** (rock replaces
-  the anchor), and the **next** pattern starts on its **2** (its 1 is skipped). So each R&G makes the sequence
+- **Rock & Go** (`rg: true` on a choreography item): the pattern ends on its last count **minus 1** (rock replaces
+  the anchor), and the **next** pattern starts on its **2** (its 1 is skipped). So each R&G makes the choreography
   2 counts shorter. This rule is verified against the maintainer's hand-written counting table in the tests.
   **Do not change it without explicit instruction.**
 - **Hit point**: a pattern count listed in `pattern.hits`. It's a *hit* when the song count where it lands has a
   target. A hit point can be `skipped` (e.g. the 1 after an R&G), in which case `g` is `null`.
-- `sequence.start` (1-based) moves the whole sequence on the timeline.
+- `choreo.start` (1-based) moves the whole choreography on the timeline.
 
 ### `logic.js` API
 
 ```js
 buildMusic(song, minLen)        -> { counts: [{ g, si, name, type, inSec, eight, beat, target, virtual }], sections: [...] }
-computeTimeline(seq, patMap)    -> { placements: [{ idx, uid, p, item, first, last, counts:[{g,c}], hits:[{c,g,skipped?}], start, end }], endG, prevRG }
+computeTimeline(choreo, patMap)  -> { placements: [{ idx, uid, p, item, first, last, counts:[{g,c}], hits:[{c,g,skipped?}], start, end }], endG, prevRG }
 targetOf(countEntry, showFives) -> 'phrase' | 'break' | 'small1' | 'five' | null
 beatFeel(countEntry)            -> 'down' (odd beats 1,3,5,7) | 'up' (even beats 2,4,6,8)
 clickKind(countEntry, accentFives) -> 'phrase' | 'break' | 'small1' | 'five' | 'beat'   (metronome sound)
-displayEnd(music, seqEndG, songLen) -> exclusive end of the timeline as drawn in the grid
+displayEnd(music, choreoEndG, songLen) -> exclusive end of the timeline as drawn in the grid
                                 (renderGrid calls it; don't re-implement the virtual-section test in app.js)
-playRange(mode, music, tl, seq, songLen, fromG?) -> { start, end, first }   mode: 'song' | 'seq'
-                                (the app always passes 'song'; 'seq' is kept for the tests)
+playRange(mode, music, tl, choreo, songLen, fromG?) -> { start, end, first }   mode: 'song' | 'choreo'
+                                (the app always passes 'song'; 'choreo' is kept for the tests)
 COUNT_IN_TAPS                   -> [5, 6, 7, 8, 1]   (+ COUNT_IN_TIMEOUT_MS 2000, COUNT_IN_MIN_GAP_MS 120)
 countInBpm(times)               -> BPM from tap timestamps (ms), (last - first) / (n - 1); not clamped
 countInTarget(music, g)         -> the 1 of the 8-count containing g (where play starts after a count-in)
@@ -101,7 +101,7 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
   `data-a="<action>"` (plus `data-id`, `data-uid`, `data-i`, `data-v`). To add a feature, add markup with a new
   `data-a` and a `case` in the `switch`. Don't attach listeners inside render functions, except for drag & drop
   in `bindDnD()`, which is re-bound after each render.
-- **Always escape user text** with `esc()` when interpolating into HTML (names, notes, sequence names).
+- **Always escape user text** with `esc()` when interpolating into HTML (names, notes, choreography names).
 - **Grid cell classes for hit points**: `hit` on every potential hit point (always dotted underline, maintainer's
   choice; don't make it depend on whether it lands on a target), plus `hit-<target>` when it lands on a target.
   A hit is shown **only by a shiny gold corner ribbon** (top left, `.ribbon`, text from `RIBBON`: PC / 1 / BRK / 5).
@@ -111,7 +111,7 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
   Don't recolor the cell for hits (maintainer's choice). The legend has two rows: *Music* (target markers) and
   *Pattern* (dotted underline, ribbon samples); Break entries only show when the song has a break. UI wording: "Potential Hit Points" (pattern editor) and "Potential Hit Points of Pattern"
   (timeline legend).
-- **Destructive actions** use a two-click "arm" pattern (`ui.delSeqArm`, `ui.resetArm`, `ui.clearArm`, `edit.delArm`),
+- **Destructive actions** use a two-click "arm" pattern (`ui.delChoreoArm`, `ui.resetArm`, `ui.choreoClearArm`, `edit.delArm`),
   not `confirm()`. The first click arms (label becomes "Click again to …"), any other click disarms.
 - The pattern editor modal works on a copy in `edit`. Call `syncEditFields()` before re-rendering it so typed text
   isn't lost.
@@ -153,11 +153,11 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
 
 ```js
 {
-  version: 2,
+  version: 3,
   patterns:  [{ id, name, len, hits: [3, 5], color: '#rrggbb', note }],
   songs:     [{ id, name, bpm, sections: [{ type: 'phrase' | 'half' | 'extra8' | 'break', len }] }],
-  sequences: [{ id, name, start, items: [{ uid, pid, rg, ext }] }],   // pid -> patterns[].id
-  current:     '<sequence id>',
+  choreographies: [{ id, name, start, items: [{ uid, pid, rg, ext }] }],   // pid -> patterns[].id
+  currentChoreo: '<choreography id>',
   currentSong: '<song id>',
   settings:  { showFives, onlyTargets, volume, loop, follow, hitSound, accentFives }
 }
@@ -167,12 +167,14 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
 - New fields must be optional, with defaults applied in `normalize()`.
 - `validState()` must keep accepting old files. A v1 file has one flat `song: [...]` array; `normalize()`
   turns it into `songs: [{ name: 'Song 1', sections }]` and deletes `song`.
+- v1/v2 files use `sequences` / `current`; `normalize()` migrates them to `choreographies` / `currentChoreo`
+  and deletes the old keys. Old single-item files with `kind: 'sequence'` and a `sequence` object still import.
 - The tempo belongs to the song (`songs[].bpm`, 40–220). Older files have one global `settings.bpm`; a song
   without its own `bpm` gets that legacy value. `setBpm()` edits `curSong().bpm`, and the transport re-reads it
   on every scheduler tick.
 - `normalize()` also validates untrusted input from imported JSON and the embedded data: IDs and item UIDs
   must be safe tokens (they are used in `data-…` attributes), colors must be hex, lengths/start are clamped,
-  malformed entries are dropped. A rejected ID is regenerated and the sequence items follow their pattern.
+  malformed entries are dropped. A rejected ID is regenerated and the choreography items follow their pattern.
 - For a breaking change, bump `version`, migrate in `normalize()`, and change `STORAGE_KEY` only if unavoidable.
 
 ### Single-item export & import
@@ -180,17 +182,18 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
 Besides the everything file (`wcs-musicality.json`), each item can be saved on its own:
 
 ```js
-{ app: 'wcs-musicality-planner', kind: 'pattern',  version: 2, pattern: { ... } }
-{ app: 'wcs-musicality-planner', kind: 'song',     version: 2, song: { ... } }
-{ app: 'wcs-musicality-planner', kind: 'sequence', version: 2, sequence: { ... },
-  patterns: [ ...patterns used by the sequence... ] }
+{ app: 'wcs-musicality-planner', kind: 'pattern',  version: 3, pattern: { ... } }
+{ app: 'wcs-musicality-planner', kind: 'song',     version: 3, song: { ... } }
+{ app: 'wcs-musicality-planner', kind: 'choreography', version: 3, choreography: { ... },
+  patterns: [ ...patterns used by the choreography... ] }
 ```
 
-- `importKind()` detects the four shapes; the same Import dialog accepts all of them.
+- `importKind()` detects the four shapes (`'sequence'` is accepted as the old name for a choreography); the
+  same Import dialog accepts all of them.
 - Single items go through `normalize()` too (wrapped in a state-shaped shell), so the hardening applies.
-- Importing a pattern updates the pattern with the same ID, otherwise it is added. A sequence file reuses
-  patterns that already exist (by ID) and adds the missing ones; a sequence or song with a known ID gets a
-  fresh ID. Sequence files are self-contained so they work on another device.
+- Importing a pattern updates the pattern with the same ID, otherwise it is added. A choreography file reuses
+  patterns that already exist (by ID) and adds the missing ones; a choreography or song with a known ID gets a
+  fresh ID. Choreography files are self-contained so they work on another device.
 - Exports open the shared `exportPayload()` preview modal (download or copy), and `ui.exp` holds the
   filename/payload for the download button.
 
@@ -198,10 +201,10 @@ Besides the everything file (`wcs-musicality.json`), each item can be saved on i
 
 1. JSON inside `<script id="embedded-data">` (from files made with "Save app + data"),
 2. localStorage key `STORAGE_KEY` (if storage is available, probed safely),
-3. `defaultState()`: `DEFAULT_PATTERNS`, one song structure and two demo sequences.
+3. `defaultState()`: `DEFAULT_PATTERNS`, one song structure and two demo choreographies.
 
 `DEFAULT_PATTERNS` (top of `app.js`) is curated by the maintainer: names, lengths, hit points and **fixed IDs**.
-Don't change hit points or IDs on your own, since exported files reference the IDs. The demo sequence
+Don't change hit points or IDs on your own, since exported files reference the IDs. The demo choreography
 "Rock & Go: whip on the phrase" must keep producing hits on counts 9 (small 1), 25 (small 1) and 33 (phrase change).
 A test in `test/logic.test.js` mirrors it, so update both together.
 

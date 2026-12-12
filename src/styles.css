@@ -67,8 +67,8 @@ header .libgroup button.armed{background:#8a2335;border-color:#b23a50}
 .srow{display:flex;gap:6px;align-items:center;margin-bottom:6px}
 .srow select{flex:1}
 .srow input{width:60px}
-/* sequence */
-.seqbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+/* choreography */
+.choreobar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
 .strip{display:flex;flex-wrap:wrap;gap:8px;min-height:64px;padding:8px;border:1px dashed #cdd2de;border-radius:10px;background:#fafbfd}
 .strip .empty{color:var(--muted);align-self:center;padding:6px}
 .chip{border:1px solid var(--line);border-top:4px solid var(--c);background:#fff;border-radius:9px;padding:6px 7px;min-width:150px;max-width:220px;cursor:grab;user-select:none}

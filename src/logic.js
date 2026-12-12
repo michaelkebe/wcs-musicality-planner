@@ -32,11 +32,11 @@ function buildMusic(song, minLen) {
   return { counts: out, sections };
 }
 
-// Places the sequence on the timeline.
+// Places the choreography on the timeline.
 // Rock & Go on a pattern: it skips its last count, and the next pattern skips its 1.
-function computeTimeline(seq, patMap) {
-  const placements = []; let g = Math.max(0, (seq.start || 1) - 1); let prevRG = false;
-  seq.items.forEach((it, idx) => {
+function computeTimeline(choreo, patMap) {
+  const placements = []; let g = Math.max(0, (choreo.start || 1) - 1); let prevRG = false;
+  choreo.items.forEach((it, idx) => {
     const p = patMap[it.pid]; if (!p) return;
     const first = prevRG ? 2 : 1;
     const last = p.len + (it.ext || 0) - (it.rg ? 1 : 0);
@@ -75,10 +75,10 @@ function clickKind(entry, accentFives) {
 }
 
 // End (exclusive, 0-based) of the timeline as drawn in the grid: the song plus any
-// virtual phrases needed to show the whole sequence. A virtual phrase that starts exactly
-// at the last used count is not needed: the sequence already ends on that boundary.
-function displayEnd(music, seqEndG, songLen) {
-  const lastUsed = Math.max(seqEndG, songLen);
+// virtual phrases needed to show the whole choreography. A virtual phrase that starts exactly
+// at the last used count is not needed: the choreography already ends on that boundary.
+function displayEnd(music, choreoEndG, songLen) {
+  const lastUsed = Math.max(choreoEndG, songLen);
   let end = 0;
   music.sections.forEach(sec => {
     if (sec.virtual && sec.start >= lastUsed) return;
@@ -88,12 +88,12 @@ function displayEnd(music, seqEndG, songLen) {
 }
 
 // Count range the metronome plays: { start, end } (0-based, end exclusive).
-// mode 'song' = whole drawn timeline, 'seq' = from the sequence start to its end.
+// mode 'song' = whole drawn timeline, 'choreo' = from the choreography start to its end.
 // fromG (optional) starts playback there, e.g. at a selected pattern.
-function playRange(mode, music, tl, seq, songLen, fromG) {
+function playRange(mode, music, tl, choreo, songLen, fromG) {
   let start, end;
-  if (mode === 'seq') {
-    start = Math.max(0, (seq.start || 1) - 1);
+  if (mode === 'choreo') {
+    start = Math.max(0, (choreo.start || 1) - 1);
     end = Math.max(tl.endG, start + 1);
   } else {
     start = 0;
@@ -124,8 +124,7 @@ function countInTarget(music, g) {
 }
 
 // Where playback jumps when a beat is clicked during playback, or null if it can't.
-// Song mode: any count of the drawn timeline. Sequence mode: anything before the sequence
-// end, so counts before the sequence start work as a lead-in.
+// Any count of the drawn timeline can be jumped to; counts at or after the end can't.
 function seekTarget(range, g) {
   if (!range || !Number.isInteger(g) || g < 0 || g >= range.end) return null;
   return g;

@@ -9,24 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Several named song structures, managed from the top bar next to the sequence picker: create, duplicate, rename and delete. Each song keeps its own sections.
-- Per-item save and share: every pattern card has an export button, and the song and sequence panels export the current song or sequence. A sequence file carries the patterns it uses, so it imports on another device.
-- Import recognizes an everything file or a single pattern, song structure or sequence. An imported pattern with a known ID is updated, missing patterns from a sequence file are added, and a song or sequence with a known ID gets a fresh ID.
+- Several named song structures, managed from the top bar next to the choreography picker: create, duplicate, rename and delete. Each song keeps its own sections.
+- Per-item save and share: every pattern card has an export button, and the song and choreography panels export the current song or choreography. A choreography file carries the patterns it uses, so it imports on another device.
+- Import recognizes an everything file or a single pattern, song structure or choreography. An imported pattern with a known ID is updated, missing patterns from a choreography file are added, and a song or choreography with a known ID gets a fresh ID.
 
 ### Changed
 
-- The metronome always plays the whole song. The **Song / Sequence** playback switch in the bottom bar was removed; the Sequence picker at the top still chooses which choreography is shown.
+- Dance sequences are now called **choreographies** everywhere: top bar, panels, exports, file names and documentation. Old files still work; their `sequences` / `current` keys and `kind: 'sequence'` files are migrated on import.
+- The metronome always plays the whole song. The playback-mode switch in the bottom bar was removed; the Choreography picker at the top still chooses which choreography is shown.
 - The tempo now belongs to the song structure: switching songs switches the BPM, and exported song files include it. Older files carry their global tempo over to the migrated song(s).
 
 ### Security
 
-- Import: IDs, item UIDs, colors and numeric fields from imported or embedded JSON are validated. Unsafe or duplicate IDs are replaced (sequence items follow their pattern) and malformed entries are dropped, so a crafted export can no longer inject markup or CSS.
+- Import: IDs, item UIDs, colors and numeric fields from imported or embedded JSON are validated. Unsafe or duplicate IDs are replaced (choreography items follow their pattern) and malformed entries are dropped, so a crafted export can no longer inject markup or CSS.
 
 ## [1.0.4] - 2026-12-11
 
 ### Fixed
 
-- Timeline and Song mode: a sequence ending exactly on a section boundary no longer draws an extra 32-count virtual phrase, so playback stops at the sequence end instead of running 32 counts past it.
+- Timeline and Song mode: a choreography ending exactly on a section boundary no longer draws an extra 32-count virtual phrase, so playback stops at the choreography end instead of running 32 counts past it.
 
 ## [1.0.3] - 2026-12-11
 
@@ -51,7 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Pattern library with name, length, hit points, color and note.
-- Sequences with Rock & Go (R&G) and extensions.
+- Choreographies with Rock & Go (R&G) and extensions.
 - Song structure with phrases, half phrases, extra 8s and breaks.
 - Timeline grid with gold hit ribbons for phrase changes, small 1s and breaks.
 - Metronome with a moving playhead, tap tempo, tapped count-in, loop, follow and optional hit sound.
