@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A duplicate button (⧉) on each pattern card copies the pattern (with its length, hit points, color and note) into the library right below the original.
+
+### Changed
+
+- Removed the "R&amp;G rock count" entry from the timeline legend.
+- Extension counts in the timeline now have a dashed border and a small **ext** label, explained by a new legend entry.
+- The **Ext** button now cycles through +2, +4, +6 and +8 counts.
+- Choreography cards all have the same fixed size. Long pattern names and meta lines end with "…", and toggling **Ext** no longer changes a card's size.
+
+### Removed
+
+- The ◀ ▶ reorder buttons on choreography cards; drag the cards to reorder them.
+
 ## [1.2.0] - 2026-12-12
 
 ### Added

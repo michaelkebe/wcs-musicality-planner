@@ -312,6 +312,7 @@ function renderLibrary(tl, music) {
       </div>
       <div class="acts">
         <button class="sm" data-a="add" data-id="${esc(p.id)}" title="Add">＋</button>
+        <button class="sm" data-a="pat-dup" data-id="${esc(p.id)}" title="Duplicate pattern">⧉</button>
         <button class="sm" data-a="pat-edit" data-id="${esc(p.id)}" title="Edit">✎</button>
         <button class="sm" data-a="pat-exp" data-id="${esc(p.id)}" title="Export pattern">⤓</button>
       </div>
@@ -358,11 +359,11 @@ function renderSong() {
 function renderHelp() {
   return `<div class="small" style="line-height:1.5">
   <p><b>Patterns</b> have a name, a length (6, 8, 10 …) and <b>hit points</b>, the pattern counts that can hit a 1 in the music (e.g. a whip on 3 or 5).</p>
-  <p><b>Choreography:</b> click patterns to add them. Drag the cards (or use ◀ ▶) to reorder them.</p>
+  <p><b>Choreography:</b> click patterns to add them. Drag the cards to reorder them.</p>
   <p><b>R&amp;G (Rock &amp; Go):</b> the pattern skips its last count (rock instead of anchor) and the next pattern starts on its 2. That's 2 counts shorter in total.</p>
-  <p><b>Ext:</b> extends the pattern by +2 or +4 counts (e.g. an anchor extension).</p>
+  <p><b>Ext:</b> extends the pattern by +2, +4, +6 or +8 counts (e.g. an anchor extension).</p>
   <p><b>Start at count:</b> moves the whole choreography, e.g. to start on count 5 or in the second 8-count.</p>
-  <p><b>Grid:</b> one row is an 8-count. The colored line on top marks the music: <span class="bdg phrase">Phrase change</span> <span class="bdg small1">Small 1</span> <span class="bdg break">Break</span>. Potential hit points of a pattern are underlined with dots. When one lands on a target, the cell gets a gold ribbon in its top left corner (it flashes when the metronome plays that beat): <b>PC</b> = phrase change, <b>1</b> = small 1, <b>BRK</b> = break.</p>
+  <p><b>Grid:</b> one row is an 8-count. The colored line on top marks the music: <span class="bdg phrase">Phrase change</span> <span class="bdg small1">Small 1</span> <span class="bdg break">Break</span>. Potential hit points of a pattern are underlined with dots. When one lands on a target, the cell gets a gold ribbon in its top left corner (it flashes when the metronome plays that beat): <b>PC</b> = phrase change, <b>1</b> = small 1, <b>BRK</b> = break. Extension counts (beyond the pattern's length) have a dashed border and are marked <b>ext</b>.</p>
   <p><b>Count-in</b> (button next to Play, or key <b>C</b>): works like Tap and Play together. Tap it on the beat like a dance teacher counting in: <b>5, 6, 7, 8, 1</b>. Each tap sounds a wood block; the taps set the tempo, and on the <b>1</b> playback starts right away at that tempo. It always leads into a 1: if the start point (e.g. a selected pattern) isn't on a 1, playback starts at the 1 of that 8-count, which is outlined while you count. A pause of more than 2 s starts over, <b>Esc</b> cancels.</p>
   <p><b>Jump while playing:</b> while the metronome runs, click any beat in the song and playback continues from that beat right away.</p>
   <p><b>Down / up beats:</b> odd beats (1, 3, 5, 7) are down beats, even beats (2, 4, 6, 8) are up beats. Up beats are shaded very lightly in the grid, and while playing you see "down" or "up" next to the count.</p>
@@ -396,14 +397,13 @@ function renderChoreography(choreo, tl, music) {
         if (!p) return `<div class="chip" data-uid="${it.uid}" style="--c:#999"><div class="t">Missing pattern</div><div class="b"><button class="sm danger" data-a="it-del" data-uid="${it.uid}">✕</button></div></div>`;
         const n = pl ? pl.counts.length : 0;
         const range = pl && n ? `counts ${pl.start + 1}–${pl.end}` : '';
+        const meta = `${p.len}C → ${n} counts (${pl.first}–${pl.last}) · ${range}`;
         return `<div class="chip ${ui.sel === it.uid ? 'sel' : ''}" draggable="true" data-uid="${it.uid}" style="--c:${p.color}">
-          <div class="t" data-a="it-sel" data-uid="${it.uid}"><span class="n">#${i + 1}</span>${esc(p.name)}</div>
-          <div class="m" data-a="it-sel" data-uid="${it.uid}">${p.len}C → ${n} counts (${pl.first}–${pl.last}) · ${range}</div>
+          <div class="t" data-a="it-sel" data-uid="${it.uid}" title="${esc(p.name)}"><span class="n">#${i + 1}</span><span class="name">${esc(p.name)}</span></div>
+          <div class="m" data-a="it-sel" data-uid="${it.uid}" title="${esc(meta)}">${esc(meta)}</div>
           <div class="b">
             <button class="sm ${it.rg ? 'on' : ''}" data-a="it-rg" data-uid="${it.uid}" title="Rock & Go: skip the last count, next pattern starts on 2">R&amp;G</button>
-            <button class="sm ${it.ext ? 'on' : ''}" data-a="it-ext" data-uid="${it.uid}" title="Extend by +2 / +4 counts">Ext${it.ext ? ' +' + it.ext : ''}</button>
-            <button class="sm" data-a="it-left" data-uid="${it.uid}">◀</button>
-            <button class="sm" data-a="it-right" data-uid="${it.uid}">▶</button>
+            <button class="sm ${it.ext ? 'on' : ''}" data-a="it-ext" data-uid="${it.uid}" title="Extend by +2 / +4 / +6 / +8 counts">Ext${it.ext ? ' +' + it.ext : ''}</button>
             <button class="sm" data-a="it-dup" data-uid="${it.uid}" title="Duplicate">⧉</button>
             <button class="sm danger" data-a="it-del" data-uid="${it.uid}">✕</button>
           </div>
@@ -438,11 +438,11 @@ function renderGrid(tl, music) {
   <div class="legend">
     <span class="lg-h">Pattern:</span>
     <span><u style="text-decoration:underline dotted 2px;text-underline-offset:3px">3</u> Potential Hit Points of Pattern</span>
+    <span><span class="msample ext"><span class="pc">7</span><span class="xtag">ext</span></span>Extension count (beyond the pattern's length)</span>
     <span class="lg-rib"><span class="rsample">${ribbon('phrase')}</span>Hit on phrase change</span>
     <span class="lg-rib"><span class="rsample">${ribbon('small1')}</span>Hit on small 1</span>
     ${hasBreak ? `<span class="lg-rib"><span class="rsample">${ribbon('break')}</span>Hit on break</span>` : ''}
     ${sf ? `<span class="lg-rib"><span class="rsample">${ribbon('five')}</span>Hit on 5</span>` : ''}
-    <span><b>R&amp;G</b> rock count</span>
   </div>`;
   music.sections.forEach(sec => {
     if (sec.start >= end) return;
@@ -466,11 +466,13 @@ function renderGrid(tl, music) {
           cls.push('pat');
           style = `--c:${p.color};--cbg:${hexA(p.color, .22)};--cb:${hexA(p.color, .45)}`;
           if (c === pl.first) cls.push('pstart');
+          if (c > p.len) cls.push('ext');
           if (ui.sel && ui.sel !== pl.uid) cls.push('dim');
           inner += `<span class="pc ${c > p.len ? 'ext' : ''}">${c}</span>`;
+          if (c > p.len) inner += `<span class="xtag">ext</span>`;
           if (c === pl.first) inner += `<span class="nm">${esc(p.name)}</span>`;
           if (pl.item.rg && c === pl.last) inner += `<span class="tag">R&amp;G</span>`;
-          title += `\n${p.name} (#${pl.idx + 1}) count ${c}`;
+          title += `\n${p.name} (#${pl.idx + 1}) count ${c}${c > p.len ? ' (extension)' : ''}`;
           if (p.hits.includes(c)) {
             const t = targetOf(m, sf);
             cls.push('hit');
@@ -1041,6 +1043,13 @@ document.addEventListener('click', ev => {
     case 'tab': ui.tab = el.dataset.v; render(); break;
     case 'add': choreo.items.push({ uid: uid(), pid: el.dataset.id, rg: false, ext: 0 }); changed(); break;
     case 'pat-new': openPatternEditor(null); break;
+    case 'pat-dup': {
+      const i = state.patterns.findIndex(x => x.id === el.dataset.id);
+      if (i < 0) break;
+      const n = JSON.parse(JSON.stringify(state.patterns[i]));
+      n.id = uid(); n.name = n.name + ' (copy)';
+      state.patterns.splice(i + 1, 0, n);
+      changed(); break; }
     case 'pat-edit': openPatternEditor(el.dataset.id); break;
     case 'pat-exp': {
       const p = state.patterns.find(x => x.id === el.dataset.id);
@@ -1049,10 +1058,7 @@ document.addEventListener('click', ev => {
     case 'pat-lib-exp': exportPayload('Export pattern library', 'wcs-patterns.json', patternLibraryBundle()); break;
     case 'it-sel': { const u = el.dataset.uid; ui.sel = ui.sel === u ? null : u; render(); break; }
     case 'it-rg': { const [q, i] = findItem(el.dataset.uid); q.items[i].rg = !q.items[i].rg; changed(); break; }
-    case 'it-ext': { const [q, i] = findItem(el.dataset.uid); const it = q.items[i]; it.ext = it.ext >= 4 ? 0 : it.ext + 2; changed(); break; }
-    case 'it-left': case 'it-right': {
-      const [q, i] = findItem(el.dataset.uid); const j = a === 'it-left' ? i - 1 : i + 1;
-      if (j < 0 || j >= q.items.length) break; [q.items[i], q.items[j]] = [q.items[j], q.items[i]]; changed(); break; }
+    case 'it-ext': { const [q, i] = findItem(el.dataset.uid); const it = q.items[i]; it.ext = it.ext >= 8 ? 0 : it.ext + 2; changed(); break; }
     case 'it-dup': { const [q, i] = findItem(el.dataset.uid); q.items.splice(i + 1, 0, Object.assign({}, q.items[i], { uid: uid() })); changed(); break; }
     case 'it-del': { const [q, i] = findItem(el.dataset.uid); q.items.splice(i, 1); if (ui.sel === el.dataset.uid) ui.sel = null; changed(); break; }
     case 'choreo-exp': exportPayload('Export choreography', `wcs-choreography-${slug(choreo.name)}.json`, choreographyBundle(choreo)); break;

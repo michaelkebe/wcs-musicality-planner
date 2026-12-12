@@ -5,7 +5,7 @@ Plan **West Coast Swing** pattern choreographies and see which hit points land o
 **[Open the live planner →](https://michaelkebe.github.io/wcs-musicality-planner/)**
 
 - Pattern library with name, length (3, 6, 8, 10 …), hit points, color and note (pre-filled, fully editable)
-- Choreographies with **Rock & Go** (skip the last count, next pattern starts on its 2) and **extensions** (+2 / +4)
+- Choreographies with **Rock & Go** (skip the last count, next pattern starts on its 2) and **extensions** (+2 / +4 / +6 / +8)
 - Song structures: several named songs, each with its own tempo, built from phrases, half phrases, extra 8s and breaks
 - Timeline grid (one row = one 8-count); a potential hit point that lands on a phrase change, small 1 or break gets a gold corner ribbon (PC / 1 / BRK) that flashes when the metronome plays it; up beats (even) lightly shaded, down beats (odd) plain
 - **Metronome** with a moving playhead in the grid: higher pitch on every 1 (highest on phrase changes and breaks), tap tempo, loop, follow, optional hit-point sound. **Space** plays and stops it.

@@ -74,13 +74,15 @@ header .libgroup button.armed{background:#8a2335;border-color:#b23a50}
 .choreobar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
 .strip{display:flex;flex-wrap:wrap;gap:8px;min-height:64px;padding:8px;border:1px dashed #cdd2de;border-radius:10px;background:#fafbfd}
 .strip .empty{color:var(--muted);align-self:center;padding:6px}
-.chip{border:1px solid var(--line);border-top:4px solid var(--c);background:#fff;border-radius:9px;padding:6px 7px;min-width:150px;max-width:220px;cursor:grab;user-select:none}
+.chip{border:1px solid var(--line);border-top:4px solid var(--c);background:#fff;border-radius:9px;padding:6px 7px;width:220px;flex:0 0 220px;cursor:grab;user-select:none}
 .chip.sel{outline:2px solid var(--accent);outline-offset:1px}
 .chip.drag-over{box-shadow:-4px 0 0 var(--accent)}
-.chip .t{font-weight:600;font-size:13px;display:flex;gap:6px}
-.chip .t .n{color:var(--muted);font-weight:500}
-.chip .m{font-size:11.5px;color:var(--muted);margin:2px 0 5px}
+.chip .t{font-weight:600;font-size:13px;display:flex;gap:6px;min-width:0}
+.chip .t .n{color:var(--muted);font-weight:500;flex:none}
+.chip .t .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip .m{font-size:11.5px;color:var(--muted);margin:2px 0 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip .b{display:flex;gap:3px;flex-wrap:wrap}
+.chip .b [data-a="it-ext"]{min-width:56px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:10px}
 .stat{background:#f7f8fb;border:1px solid var(--line);border-radius:9px;padding:7px 9px}
 .stat .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
@@ -96,6 +98,7 @@ header .libgroup button.armed{background:#8a2335;border-color:#b23a50}
 .cell{position:relative;height:58px;border-radius:7px;background:#eef0f4;border:1px solid transparent;overflow:hidden}
 .cell.virtual{opacity:.55}
 .cell.pat{background:var(--cbg);border-color:var(--cb)}
+.cell.ext{border-style:dashed;border-color:var(--c)}
 .cell.pstart{border-left:4px solid var(--c)}
 .cell.dim{opacity:.35}
 .cell .mb{position:absolute;top:2px;left:4px;font-size:10px;color:#8a91a3;font-weight:600}
@@ -107,7 +110,8 @@ header .libgroup button.armed{background:#8a2335;border-color:#b23a50}
 .cell.m-small1{box-shadow:inset 0 3px 0 var(--s1)}
 .cell.m-five{box-shadow:inset 0 3px 0 #c5d0fb}
 .cell .pc{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:#2a3142}
-.cell .pc.ext{font-style:italic;opacity:.75}
+.cell .pc.ext{font-style:italic;color:#1d2330}
+.cell .xtag{position:absolute;bottom:1px;right:3px;font-size:8px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted)}
 .cell .nm{position:absolute;bottom:2px;left:4px;right:4px;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#3b4254;font-weight:600}
 .cell .tag{position:absolute;top:2px;right:3px;font-size:9px;font-weight:700;padding:0 4px;border-radius:4px;background:#1d2330;color:#fff}
 /* every potential hit point of a pattern gets the dotted underline, whether it hits a target or not;
@@ -136,6 +140,9 @@ header .libgroup button.armed{background:#8a2335;border-color:#b23a50}
 .msample.m-break{box-shadow:inset 0 3px 0 var(--brk)}
 .msample.m-break .mb{color:#a01d3b}
 .msample.m-five{box-shadow:inset 0 3px 0 #c5d0fb}
+.msample.ext{border:1px dashed #8a91a3}
+.msample.ext .pc{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;font-style:italic;color:#2a3142}
+.msample.ext .xtag{position:absolute;bottom:0;right:2px;font-size:6px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;color:var(--muted)}
 .msample.up::before{content:"";position:absolute;inset:0;background:rgba(29,35,48,.035)}
 .lg-h{font-weight:700;color:var(--ink)}
 .legend + .legend{margin-top:-2px}

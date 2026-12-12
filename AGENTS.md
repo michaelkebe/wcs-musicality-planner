@@ -57,7 +57,7 @@ CHANGELOG.md       Release notes (Keep a Changelog). New entries go under "Unrel
   Up beats are shaded only barely (`.cell.up::before`); keep it subtle, as the maintainer asked.
   While playing, the current cell and the status line show "down"/"up".
 - **Pattern** has a length `len` (6, 8, 10 …) and counts `1…len`.
-- **Extension** `ext` (0, 2, 4) adds counts `len+1 … len+ext`.
+- **Extension** `ext` (0, 2, 4, 6, 8) adds counts `len+1 … len+ext`.
 - **Rock & Go** (`rg: true` on a choreography item): the pattern ends on its last count **minus 1** (rock replaces
   the anchor), and the **next** pattern starts on its **2** (its 1 is skipped). So each R&G makes the choreography
   2 counts shorter. This rule is verified against the maintainer's hand-written counting table in the tests.
@@ -108,8 +108,9 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
   While playing, the current cell's ribbon gets a short "winner" animation (pop, shine sweep, gold glow), which is
   CSS-only and keyed on `body.metro-playing .cell.now`. It must stay play-only and respect `prefers-reduced-motion`.
   Legend samples are tiny fake cells (`miniCell()` → `.msample`, `.rsample`) that mimic the real grid, not color swatches.
-  Don't recolor the cell for hits (maintainer's choice). The legend has two rows: *Music* (target markers) and
-  *Pattern* (dotted underline, ribbon samples); Break entries only show when the song has a break. UI wording: "Potential Hit Points" (pattern editor) and "Potential Hit Points of Pattern"
+  Don't recolor the cell for hits (maintainer's choice). Extension counts get `ext` on the cell: a dashed
+  colored border and a small `ext` label, with a matching legend entry. The legend has two rows: *Music* (target markers) and
+  *Pattern* (dotted underline, ribbon and extension samples); Break entries only show when the song has a break. UI wording: "Potential Hit Points" (pattern editor) and "Potential Hit Points of Pattern"
   (timeline legend).
 - **Destructive actions** use a two-click "arm" pattern (`ui.delChoreoArm`, `ui.resetArm`, `ui.choreoClearArm`, `edit.delArm`),
   not `confirm()`. The first click arms (label becomes "Click again to …"), any other click disarms.
