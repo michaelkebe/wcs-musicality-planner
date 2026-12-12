@@ -52,7 +52,7 @@ function defaultState() {
     sequences: [s2, s1],
     current: s2.id,
     currentSong: song.id,
-    settings: { showFives: false, onlyTargets: false, bpm: 100, volume: 0.7, playMode: 'song', loop: true, follow: true, hitSound: false, accentFives: false }
+    settings: { showFives: false, onlyTargets: false, bpm: 100, volume: 0.7, loop: true, follow: true, hitSound: false, accentFives: false }
   };
 }
 
@@ -118,7 +118,6 @@ function normalize(d) {
     onlyTargets: !!ds.onlyTargets,
     bpm: clampBpm(ds.bpm),
     volume: Math.max(0, Math.min(1, safeNumber(ds.volume, 0.7))),
-    playMode: ds.playMode === 'seq' ? 'seq' : 'song',
     loop: ds.loop == null ? true : !!ds.loop,
     follow: ds.follow == null ? true : !!ds.follow,
     hitSound: !!ds.hitSound,
@@ -349,7 +348,7 @@ function renderHelp() {
   <p><b>Count-in</b> (button next to Play, or key <b>C</b>): works like Tap and Play together. Tap it on the beat like a dance teacher counting in: <b>5, 6, 7, 8, 1</b>. Each tap sounds a wood block; the taps set the tempo, and on the <b>1</b> playback starts right away at that tempo. It always leads into a 1: if the start point (e.g. a selected pattern) isn't on a 1, playback starts at the 1 of that 8-count, which is outlined while you count. A pause of more than 2 s starts over, <b>Esc</b> cancels.</p>
   <p><b>Jump while playing:</b> while the metronome runs, click any beat in the timeline and playback continues from that beat right away. In <i>Sequence</i> mode you can also click before the sequence start (lead-in).</p>
   <p><b>Down / up beats:</b> odd beats (1, 3, 5, 7) are down beats, even beats (2, 4, 6, 8) are up beats. Up beats are shaded very lightly in the grid, and while playing you see "down" or "up" next to the count.</p>
-  <p><b>Metronome</b> (bar at the bottom): <b>Space</b> starts and stops it. Every <b>1</b> has a higher pitch, and phrase changes and breaks are highest. The current count is highlighted in the grid. If a pattern is selected, playback starts at that pattern. <b>Tap</b> sets the tempo from your taps. Mode <i>Song</i> plays the whole timeline, <i>Sequence</i> only your sequence.</p>
+  <p><b>Metronome</b> (bar at the bottom): <b>Space</b> starts and stops it. Every <b>1</b> has a higher pitch, and phrase changes and breaks are highest. The current count is highlighted in the grid. Playback always covers the whole song. If a pattern is selected, playback starts at that pattern. <b>Tap</b> sets the tempo from your taps.</p>
   <p><b>Saving:</b> ${storage ? 'your work is saved automatically in this browser.' : 'this browser does not allow local storage, so changes are lost on reload.'} The <b>Song</b> and <b>Sequence</b> menus at the top hold several named songs and sequences. <b>Export all</b> writes one JSON file with everything; the ⤓ button on a pattern card, <b>Export song</b> and <b>Export sequence</b> save just that item. <b>Import</b> accepts any of these files, and a sequence file brings the patterns it uses. <b>Save app + data</b> makes an offline HTML file with your data inside.</p>
   </div>`;
 }
@@ -564,8 +563,8 @@ function playHit(t) {
 function metroSchedule() {
   const ctx = metro.ctx; if (!ctx || !metro.playing) return;
   const { seq, tl, music, songLen } = metroCalc();
-  // Re-read the range so edits during playback (patterns, song, mode) take effect.
-  const live = playRange(state.settings.playMode, music, tl, seq, songLen, null);
+  // Re-read the range so edits during playback (patterns, song, tempo) take effect.
+  const live = playRange('song', music, tl, seq, songLen, null);
   metro.range.start = live.start; metro.range.end = live.end;
   if (metro.g >= live.end) metro.g = live.start; // counts before start are allowed (lead-in after a seek)
   while (metro.endAt == null && metro.nextTime < ctx.currentTime + LOOKAHEAD) {
@@ -606,9 +605,9 @@ function newBus() {
 function metroSeek(g) {
   if (!metro.playing || !metro.ctx) return false;
   const { seq, tl, music, songLen } = metroCalc();
-  const r = playRange(state.settings.playMode, music, tl, seq, songLen, null);
+  const r = playRange('song', music, tl, seq, songLen, null);
   const target = seekTarget(r, g);
-  if (target == null) { toast('That beat is after the end of the sequence. Switch to "Song" to play it.'); return false; }
+  if (target == null) { toast('That beat is outside the song.'); return false; }
   unlockAudio();
   newBus();
   metro.range = r; metro.g = target; metro.queue = []; metro.endAt = null;
@@ -623,9 +622,9 @@ function metroStart(opts = {}) {
   const { seq, tl, music, songLen } = metroCalc();
   let fromG = null;
   if (ui.sel) { const pl = tl.placements.find(p => p.uid === ui.sel); if (pl) fromG = pl.start; }
-  metro.range = playRange(state.settings.playMode, music, tl, seq, songLen, fromG);
+  metro.range = playRange('song', music, tl, seq, songLen, fromG);
   metro.g = metro.range.first; metro.queue = []; metro.endAt = null; metro.curG = -1;
-  // A count-in passes the exact start (may be a lead-in before the sequence start in Sequence mode).
+  // A count-in passes the exact start (may be earlier than the selected pattern).
   if (opts.fromG != null && opts.fromG >= 0 && opts.fromG < metro.range.end) metro.g = opts.fromG;
   if (countInActive()) resetCountIn(false, true); // e.g. Space pressed in the middle of a count-in
   // immediate: the count-in's "1" tap must sound right away, on the press
@@ -664,7 +663,7 @@ function countInStart() {
   const { seq, tl, music, songLen } = metroCalc();
   let fromG = null;
   if (ui.sel) { const pl = tl.placements.find(p => p.uid === ui.sel); if (pl) fromG = pl.start; }
-  const r = playRange(state.settings.playMode, music, tl, seq, songLen, fromG);
+  const r = playRange('song', music, tl, seq, songLen, fromG);
   return countInTarget(music, r.first); // always lead into a 1
 }
 function metroCountIn(at) {
@@ -809,7 +808,6 @@ function renderTransport(tl) {
       <button class="sm" data-a="m-tap" title="Tap the beat to set the tempo">Tap</button>
     </div>
     <div class="tgroup">
-      <select data-a="m-mode" title="What to play"><option value="song" ${s.playMode === 'song' ? 'selected' : ''}>Song</option><option value="seq" ${s.playMode === 'seq' ? 'selected' : ''}>Sequence</option></select>
       <label class="chk small"><input type="checkbox" data-a="m-loop" ${s.loop ? 'checked' : ''}>Loop</label>
       <label class="chk small"><input type="checkbox" data-a="m-follow" ${s.follow ? 'checked' : ''}>Follow</label>
       <label class="chk small" title="Extra click sound on every pattern hit point"><input type="checkbox" data-a="m-hit" ${s.hitSound ? 'checked' : ''}>Hit sound</label>
@@ -1136,7 +1134,6 @@ document.addEventListener('change', ev => {
   else if (a === 'set-only') { state.settings.onlyTargets = el.checked; changed(); }
   else if (a === 'm-bpm') { setBpm(el.value); }
   else if (a === 'm-vol') { state.settings.volume = +el.value; persist(); }
-  else if (a === 'm-mode') { state.settings.playMode = el.value; changed(); if (metro.playing) metroRestart(); }
   else if (a === 'm-loop') { state.settings.loop = el.checked; changed(); }
   else if (a === 'm-follow') { state.settings.follow = el.checked; changed(); }
   else if (a === 'm-hit') { state.settings.hitSound = el.checked; changed(); }

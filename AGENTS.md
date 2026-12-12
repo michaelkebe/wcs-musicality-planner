@@ -77,6 +77,7 @@ clickKind(countEntry, accentFives) -> 'phrase' | 'break' | 'small1' | 'five' | '
 displayEnd(music, seqEndG, songLen) -> exclusive end of the timeline as drawn in the grid
                                 (renderGrid calls it; don't re-implement the virtual-section test in app.js)
 playRange(mode, music, tl, seq, songLen, fromG?) -> { start, end, first }   mode: 'song' | 'seq'
+                                (the app always passes 'song'; 'seq' is kept for the tests)
 COUNT_IN_TAPS                   -> [5, 6, 7, 8, 1]   (+ COUNT_IN_TIMEOUT_MS 2000, COUNT_IN_MIN_GAP_MS 120)
 countInBpm(times)               -> BPM from tap timestamps (ms), (last - first) / (n - 1); not clamped
 countInTarget(music, g)         -> the 1 of the 8-count containing g (where play starts after a count-in)
@@ -129,8 +130,8 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
 - Transport is a fixed bar at the bottom (`renderTransport`). `body` has bottom padding for it.
 - **Seek while playing**: `pointerdown` on `.cell[data-g]` while playing calls `metroSeek(g)` (on press, like
   Play/Tap). The following `click` is swallowed so it doesn't select a pattern. Stopped: cell clicks select
-  patterns as before. In Sequence mode, beats before the start are a lead-in; after the end they're refused.
-  The scheduler only wraps when `g >= end`, so don't add a `g < start` reset back in, or the lead-in breaks.
+  patterns as before. Playback always covers the whole song, so any beat before the end can be jumped to;
+  beats at or after the end are refused. The scheduler only wraps when `g >= end`.
 - **Count-in = Tap + Play** (`metroCountIn`, button `m-count`, key C, state in `ci`): the user taps
   **5, 6, 7, 8, 1** on the beat. Taps 1–4 each sound `playCountIn()` immediately and show the big number
   (`#ciPop`, outside `#app`); the start cell (`ci.target` = `countInTarget()` of the start point) gets `.ci-target`.
@@ -158,7 +159,7 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
   sequences: [{ id, name, start, items: [{ uid, pid, rg, ext }] }],   // pid -> patterns[].id
   current:     '<sequence id>',
   currentSong: '<song id>',
-  settings:  { showFives, onlyTargets, bpm, volume, playMode, loop, follow, hitSound, accentFives }
+  settings:  { showFives, onlyTargets, bpm, volume, loop, follow, hitSound, accentFives }
 }
 ```
 

@@ -132,9 +132,8 @@ The bar at the bottom of the page:
 |---|---|
 | ▶ Play / ■ Stop | Start or stop (keyboard: **Space**). If a pattern is selected, playback starts at that pattern. |
 | **Count-in** (next to Play, key **C**) | Tap + Play in one: tap **5, 6, 7, 8, 1** on the beat like a dance teacher. Each tap sounds a wood block; the taps set the tempo, and on the **1** playback starts right away at that tempo. Reacts on press. Always leads into a 1 (snaps the start back to the 1 of its 8-count, outlined while counting). Pause > 2 s starts over, Esc cancels. |
-| Click a beat (while playing) | Playback jumps to that beat immediately. In Sequence mode, beats before the start work as a lead-in. |
+| Click a beat (while playing) | Playback jumps to that beat immediately. Playback always covers the whole song, so any beat before the end can be clicked. |
 | BPM slider, −/+, number, **Tap** | Tempo 40–220 BPM. Tap the beat a few times to set it. |
-| Song / Sequence | Play the whole timeline, or only from the sequence start to its end |
 | Loop / Follow | Repeat at the end; keep the current count in view by scrolling |
 | Hit sound | Extra "clap" on every pattern hit point, so you can hear whether it lands on a 1 |
 | Accent 5s | Slightly higher click on beat 5 |

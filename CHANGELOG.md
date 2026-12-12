@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Per-item save and share: every pattern card has an export button, and the song and sequence panels export the current song or sequence. A sequence file carries the patterns it uses, so it imports on another device.
 - Import recognizes an everything file or a single pattern, song structure or sequence. An imported pattern with a known ID is updated, missing patterns from a sequence file are added, and a song or sequence with a known ID gets a fresh ID.
 
+### Changed
+
+- The metronome always plays the whole song. The **Song / Sequence** playback switch in the bottom bar was removed; the Sequence picker at the top still chooses which choreography is shown.
+
 ### Security
 
 - Import: IDs, item UIDs, colors and numeric fields from imported or embedded JSON are validated. Unsafe or duplicate IDs are replaced (sequence items follow their pattern) and malformed entries are dropped, so a crafted export can no longer inject markup or CSS.
