@@ -31,29 +31,37 @@ const DEFAULT_PATTERNS = [
   { id: '34dnddc2', name: "Slingshot", len: 6, hits: [3], color: '#ff7a59', note: "" }
 ];
 
+/* Curated default data. Fixed IDs keep exports, resets and shared files linked to the
+   same patterns, songs and choreography across devices and versions. */
+const DEFAULT_SONGS = [
+  { id: 'mnvpcn2j', name: '4 phrases', bpm: 100, sections: [1, 2, 3, 4].map(() => ({ type: 'phrase', len: 32 })) },
+  { id: 'uu3tp81j', name: 'Devil in a Dress', bpm: 93, sections: [
+    { type: 'phrase', len: 32 }, { type: 'phrase', len: 16 }, { type: 'phrase', len: 32 },
+    { type: 'phrase', len: 16 }, { type: 'phrase', len: 14 }, { type: 'break', len: 2 },
+    { type: 'phrase', len: 16 }, { type: 'phrase', len: 32 }, { type: 'half', len: 16 },
+    { type: 'half', len: 16 }, { type: 'break', len: 2 }, { type: 'phrase', len: 16 },
+    { type: 'phrase', len: 16 }, { type: 'phrase', len: 32 }, { type: 'break', len: 2 }
+  ] }
+];
+const DEFAULT_CHOREOGRAPHIES = [
+  { id: 'ynyib9gb', name: 'Classic 6-6-6-6-8', start: 1, items: [
+    { uid: 'lxiwji0j', pid: '1kb3p9v4', rg: false, ext: 0 },
+    { uid: '93br8e2j', pid: '4f3i809e', rg: false, ext: 0 },
+    { uid: 't5m3uqhc', pid: 'm7qys7ut', rg: false, ext: 0 },
+    { uid: '7cdkmnlq', pid: 'mf7zi2kc', rg: false, ext: 0 }
+  ] }
+];
+
 function defaultState() {
-  const patterns = DEFAULT_PATTERNS.map(p => Object.assign({}, p, { hits: p.hits.slice() }));
-  const id = (n) => patterns.find(p => p.name === n).id;
-  const item = (n, rg = false, ext = 0) => ({ uid: uid(), pid: id(n), rg, ext });
-  // 6+6+6+6+8 = 32 counts: lands on the phrase, but no hit point hits a 1.
-  const c1 = { id: uid(), name: 'Classic 6-6-6-6-8', start: 1, items: [
-    item('Sugar Push'), item('Left Side Pass'), item('Underarm Turn'), item('Inside Turn'), item('Whip')
-  ] };
-  // R&G shifts everything by 2: Left Side Pass 5 -> small 1 (count 9),
-  // Free Spin 3 -> small 1 (count 25), Whip 5 -> phrase change (count 33).
-  const c2 = { id: uid(), name: 'Rock & Go: whip on the phrase', start: 1, items: [
-    item('Sugar Push', true), item('Left Side Pass'), item('Sugar Tuck'), item('Inside Turn'), item('Free Spin'), item('Whip')
-  ] };
-  const song = { id: uid(), name: 'Song 1', bpm: 100, sections: [1, 2, 3, 4].map(() => ({ type: 'phrase', len: 32 })) };
-  return {
+  return JSON.parse(JSON.stringify({
     version: 3,
-    patterns,
-    songs: [song],
-    choreographies: [c2, c1],
-    currentChoreo: c2.id,
-    currentSong: song.id,
-    settings: { showFives: false, onlyTargets: false, volume: 0.7, loop: true, follow: true, hitSound: false, accentFives: false }
-  };
+    patterns: DEFAULT_PATTERNS,
+    settings: { showFives: false, onlyTargets: false, volume: 0, loop: true, follow: true, hitSound: false, accentFives: false },
+    songs: DEFAULT_SONGS,
+    currentSong: 'uu3tp81j',
+    choreographies: DEFAULT_CHOREOGRAPHIES,
+    currentChoreo: 'ynyib9gb'
+  }));
 }
 
 /* Persistence: localStorage when available (e.g. on GitHub Pages).

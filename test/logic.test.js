@@ -91,7 +91,7 @@ test('whip hits the phrase change with its 5 after 6-6-6-6 offset by 4', () => {
   assert.equal(m.counts[five.g].target, 'phrase');
 });
 
-test('default demo "Rock & Go: whip on the phrase" hits two small 1s and the phrase change', () => {
+test('Rock & Go: whip on the phrase hits two small 1s and the phrase change', () => {
   // Same lengths/hits as the default library in src/app.js.
   const pm = {
     sugarPush: { len: 6, hits: [5] }, lsp: { len: 6, hits: [5] }, sugarTuck: { len: 6, hits: [5] },

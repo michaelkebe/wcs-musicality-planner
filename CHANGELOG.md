@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- New default data: the songs "4 phrases" and "Devil in a Dress" and the choreography "Classic 6-6-6-6-8". New installs and **Reset** start with "Devil in a Dress" selected and the metronome volume at 0.
+
 ## [1.1.0] - 2026-12-12
 
 ### Added

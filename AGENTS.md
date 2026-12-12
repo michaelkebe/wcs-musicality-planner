@@ -202,12 +202,12 @@ Besides the everything file (`wcs-musicality.json`), each item can be saved on i
 
 1. JSON inside `<script id="embedded-data">` (from files made with "Save app + data"),
 2. localStorage key `STORAGE_KEY` (if storage is available, probed safely),
-3. `defaultState()`: `DEFAULT_PATTERNS`, one song structure and two demo choreographies.
+3. `defaultState()`: `DEFAULT_PATTERNS`, the curated `DEFAULT_SONGS` and `DEFAULT_CHOREOGRAPHIES`.
 
-`DEFAULT_PATTERNS` (top of `app.js`) is curated by the maintainer: names, lengths, hit points and **fixed IDs**.
-Don't change hit points or IDs on your own, since exported files reference the IDs. The demo choreography
-"Rock & Go: whip on the phrase" must keep producing hits on counts 9 (small 1), 25 (small 1) and 33 (phrase change).
-A test in `test/logic.test.js` mirrors it, so update both together.
+`DEFAULT_PATTERNS`, `DEFAULT_SONGS` and `DEFAULT_CHOREOGRAPHIES` (top of `app.js`) are curated by the
+maintainer: names, lengths, hit points/sections, tempos and **fixed IDs**. Don't change them on your own, since
+exported files reference the IDs. `defaultState()` selects "Devil in a Dress" (`currentSong`) and
+"Classic 6-6-6-6-8" (`currentChoreo`). The logic tests mirror the pattern lengths/hits, so update them together.
 
 "Save app + data" clones the live document, so it only works because the build produces **one self-contained
 file**. Don't split the build output into multiple files or load external resources (CDNs, fonts) at runtime.
