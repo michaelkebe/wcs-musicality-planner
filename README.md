@@ -6,6 +6,7 @@ Plan **West Coast Swing** pattern choreographies and see which hit points land o
 
 - Pattern library with name, length (3, 6, 8, 10 …), hit points, color and note (pre-filled, fully editable)
 - Choreographies with **Rock & Go** (skip the last count, next pattern starts on its 2) and **extensions** (+2 / +4 / +6 / +8)
+- **Fill for phrases** builds a choreography from your pattern library that puts a hit point on every phrase change after the start, hitting small 1s when possible and mixing pattern lengths so it does not repeat the same pattern over and over. It adds 2-4 Rock & Gos and 2-4 extensions (mostly +2/+4) at random places in the song.
 - Song structures: several named songs, each with its own tempo, built from phrases, half phrases, extra 8s and breaks
 - Timeline grid (one row = one 8-count); a potential hit point that lands on a phrase change, small 1 or break gets a gold corner ribbon (PC / 1 / BRK) that flashes when the metronome plays it; up beats (even) lightly shaded, down beats (odd) plain
 - **Metronome** with a moving playhead in the grid: higher pitch on every 1 (highest on phrase changes and breaks), tap tempo, loop, follow, optional hit-point sound. **Space** plays and stops it.

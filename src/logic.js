@@ -52,6 +52,193 @@ function computeTimeline(choreo, patMap) {
   return { placements, endG: g, prevRG };
 }
 
+/* Suggests a choreography that puts a pattern hit point on every phrase change in the song.
+   Tries the patterns from the library (no new patterns), with optional extensions and R&G.
+   Every phrase change is mandatory; after that the score adds 2-4 R&Gs and 2-4 extensions at
+   random places in the song (shorter extensions are preferred and their lengths should differ),
+   then trades small 1 hits against variety (don't repeat the same pattern length back to back)
+   and length. Ties are random, so repeated clicks give different choreographies instead of the
+   same pattern over and over (e.g. Sugar Push everywhere).
+   Returns { items: [{ pid, rg, ext }], phrasesHit, phrasesTotal, small1sHit, small1sTotal }.
+   The search is a dynamic program over the timeline position, whether the previous item was
+   R&G, the previous pattern length (for variety) and how many R&Gs/extensions are used so far. */
+/* Random order for ties: the planner should vary its pattern choices, not always
+   pick the first pattern with the same length and hit points (e.g. Sugar Push). */
+function shuffleList(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// Weighted score: phrase hits are mandatory. A generated choreography should stay varied:
+// small 1 hits are worth a little, while repeating the same pattern length and adding items
+// cost a bit. It should include 2-4 R&Gs and 2-4 extensions (shorter ones preferred, with
+// differing lengths) at random places in the song. Counts are capped with a heavy over
+// penalty, so more are only used when the phrase changes cannot be hit otherwise. Exact ties
+// are broken randomly (see the callers), which is what keeps two clicks from looking identical.
+function extBit(ext) {
+  return ext === 2 ? 1 : ext === 4 ? 2 : ext === 6 ? 4 : ext === 8 ? 8 : 0;
+}
+function planScore(cand, cfg) {
+  const over = Math.max(0, cand.rc - cfg.rgTarget) + Math.max(0, cand.ec - cfg.extTarget);
+  let distinct = 0;
+  for (let m = cand.em; m; m &= m - 1) distinct++;
+  return cand.p * 1e9 + cand.s * 2 - cand.rp * 2 - cand.n * 2
+    + Math.min(cand.rc, cfg.rgTarget) * 4 + Math.min(cand.ec, cfg.extTarget) * 4
+    + distinct * 8 + cand.pb - cand.es * 1.5 - over * 1000;
+}
+function planScoreBetter(cand, cur, cfg) {
+  return planScore(cand, cfg) > planScore(cur, cfg);
+}
+function planScoreSame(a, b, cfg) {
+  return planScore(a, cfg) === planScore(b, cfg) && a.rp === b.rp && a.n === b.n;
+}
+
+function planChoreography(patterns, sections, start) {
+  const pats = shuffleList((patterns || []).filter(p => p && p.len > 0));
+  const secs = (sections || []).map(s => ({ type: s.type, len: s.len }));
+  const songLen = secs.reduce((a, s) => a + s.len, 0);
+  const g0 = Math.max(0, (Number.isInteger(start) ? start : 1) - 1);
+  const empty = { items: [], phrasesHit: 0, phrasesTotal: 0, small1sHit: 0, small1sTotal: 0 };
+  if (!pats.length || songLen <= g0) return empty;
+
+  const music = buildMusic(secs, 0);
+  const targetAt = new Map();
+  let phrasesTotal = 0, small1sTotal = 0;
+  const startIsPhrase = !!(music.counts[g0] && g0 < songLen && music.counts[g0].target === 'phrase');
+  music.counts.forEach(c => {
+    if (c.g >= songLen || c.g < g0) return;
+    if (c.target !== 'phrase' && c.target !== 'small1') return;
+    // Starting exactly on a phrase change already counts as being on it; there is no pattern hit to aim for.
+    if (startIsPhrase && c.g === g0) return;
+    if (c.target === 'phrase') phrasesTotal++; else small1sTotal++;
+    targetAt.set(c.g, c.target);
+  });
+  if (!targetAt.size) return Object.assign({}, empty, { items: fillTo(pats, g0, songLen) });
+
+  const extSteps = shuffleList([0, 2, 4, 6, 8]);
+  const lens = Array.from(new Set(pats.map(p => p.len)));
+  const lenId = new Map(lens.map((l, i) => [l, i]));
+  const NONE = lens.length;
+  const maxLen = pats.reduce((m, p) => Math.max(m, p.len + 8), 0);
+  const maxG = songLen + maxLen;
+
+  // 2-4 of each kind per click, at positions spread across the song. The position bonus pulls
+  // each R&G/extension towards its own random slot, so they don't all end up at the beginning.
+  const rgTarget = 2 + Math.floor(Math.random() * 3);
+  const extTarget = 2 + Math.floor(Math.random() * 3);
+  const spreadPositions = k => {
+    const pos = [];
+    const span = songLen - g0;
+    for (let i = 0; i < k; i++) {
+      const at = g0 + ((i + 0.5) / k + (Math.random() - 0.5) * (0.8 / k)) * span;
+      pos.push(Math.round(Math.max(g0, Math.min(songLen - 1, at))));
+    }
+    return pos;
+  };
+  const rgPos = spreadPositions(rgTarget), extPos = spreadPositions(extTarget);
+  const WIN = 16;
+  const windowBonus = (g, pos) => pos.reduce((a, p) => a + Math.max(0, 1 - Math.abs(g - p) / WIN), 0);
+  const posRg = Array.from({ length: maxG + 1 }, (_, g) => windowBonus(g, rgPos) * 20);
+  const posExt = Array.from({ length: maxG + 1 }, (_, g) => windowBonus(g, extPos) * 20);
+  const cfg = { rgTarget, extTarget };
+
+  // Flag counts are part of the DP state so paths that place their R&G/extensions late stay alive.
+  const rgSpan = rgTarget + 1, ecSpan = extTarget + 1, NSLOT = rgSpan * ecSpan;
+  const newStates = () => Array.from({ length: maxG + 1 }, () => [
+    Array.from({ length: NONE + 1 }, () => new Array(NSLOT).fill(null)),
+    Array.from({ length: NONE + 1 }, () => new Array(NSLOT).fill(null))
+  ]);
+  const best = newStates(), prev = newStates();
+  best[g0][0][NONE][0] = { p: 0, s: 0, rp: 0, n: 0, rc: 0, ec: 0, es: 0, em: 0, pb: 0 };
+
+  for (let g = g0; g < songLen; g++) {
+    for (let r = 0; r < 2; r++) {
+      for (let l = 0; l <= NONE; l++) {
+        for (let slot = 0; slot < NSLOT; slot++) {
+          const cur = best[g][r][l][slot];
+          if (!cur) continue;
+          for (const p of pats) {
+            const nl = lenId.get(p.len);
+            const nrp = cur.rp + (l === nl ? 1 : 0);
+            for (const ext of extSteps) {
+              for (const rg of [false, true]) {
+                // Keep R&G and extension as separate touches; combining both on one card looks odd.
+                if (rg && ext) continue;
+                const first = r ? 2 : 1;
+                const last = p.len + ext - (rg ? 1 : 0);
+                if (last < first) continue;
+                const ng = g + (last - first + 1);
+                if (ng > maxG) continue;
+                let gp = 0, gs = 0;
+                const seen = new Set();
+                for (const h of (p.hits || [])) {
+                  if (h < first || h > last) continue;
+                  const at = g + (h - first);
+                  if (seen.has(at)) continue;
+                  seen.add(at);
+                  const t = targetAt.get(at);
+                  if (t === 'phrase') gp++; else if (t === 'small1') gs++;
+                }
+                const cand = {
+                  p: cur.p + gp, s: cur.s + gs,
+                  rp: nrp, n: cur.n + 1,
+                  rc: cur.rc + (rg ? 1 : 0), ec: cur.ec + (ext ? 1 : 0),
+                  es: cur.es + ext, em: cur.em | extBit(ext),
+                  pb: cur.pb + (rg ? posRg[g] : 0) + (ext ? posExt[g] : 0)
+                };
+                const nr = rg ? 1 : 0;
+                const nslot = Math.min(cand.rc, rgTarget) * ecSpan + Math.min(cand.ec, extTarget);
+                const dst = best[ng][nr][nl][nslot];
+                if (!dst || planScoreBetter(cand, dst, cfg) || (planScoreSame(cand, dst, cfg) && Math.random() < 0.5)) {
+                  best[ng][nr][nl][nslot] = cand;
+                  prev[ng][nr][nl][nslot] = { g, r, l, pslot: slot, item: { pid: p.id, rg, ext } };
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  let endG = null, endR = 0, endL = 0, endSlot = 0, endScore = null;
+  for (let g = songLen; g <= maxG; g++) {
+    for (let r = 0; r < 2; r++) {
+      for (let l = 0; l <= NONE; l++) {
+        for (let slot = 0; slot < NSLOT; slot++) {
+          const cand = best[g][r][l][slot];
+          if (!cand) continue;
+          if (!endScore || planScoreBetter(cand, endScore, cfg) || (planScoreSame(cand, endScore, cfg) && g < endG)) {
+            endG = g; endR = r; endL = l; endSlot = slot; endScore = cand;
+          }
+        }
+      }
+    }
+  }
+  if (!endScore) return Object.assign({}, empty, { items: fillTo(pats, g0, songLen), phrasesTotal, small1sTotal });
+
+  const items = [];
+  let g = endG, r = endR, l = endL, slot = endSlot;
+  while (g !== g0 || r !== 0 || l !== NONE || slot !== 0) {
+    const st = prev[g][r][l][slot];
+    if (!st) break;
+    items.push(st.item); g = st.g; r = st.r; l = st.l; slot = st.pslot;
+  }
+  items.reverse();
+  return { items, phrasesHit: endScore.p, phrasesTotal, small1sHit: endScore.s, small1sTotal };
+}
+
+// Plain filler for when there are no targets to aim at: keep adding the first pattern.
+function fillTo(patterns, g0, songLen) {
+  const items = []; const p = patterns[0];
+  while (g0 < songLen) { items.push({ pid: p.id, rg: false, ext: 0 }); g0 += p.len; }
+  return items;
+}
+
 function targetOf(entry, showFives) {
   if (!entry || !entry.target) return null;
   if (entry.target === 'five') return showFives ? 'five' : null;
@@ -131,5 +318,5 @@ function seekTarget(range, g) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { SECTION_TYPES, buildMusic, computeTimeline, targetOf, beatFeel, clickKind, displayEnd, playRange, seekTarget, COUNT_IN_TAPS, COUNT_IN_TIMEOUT_MS, COUNT_IN_MIN_GAP_MS, countInBpm, countInTarget };
+  module.exports = { SECTION_TYPES, buildMusic, computeTimeline, planChoreography, targetOf, beatFeel, clickKind, displayEnd, playRange, seekTarget, COUNT_IN_TAPS, COUNT_IN_TIMEOUT_MS, COUNT_IN_MIN_GAP_MS, countInBpm, countInTarget };
 }

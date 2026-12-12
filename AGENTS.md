@@ -71,6 +71,12 @@ CHANGELOG.md       Release notes (Keep a Changelog). New entries go under "Unrel
 ```js
 buildMusic(song, minLen)        -> { counts: [{ g, si, name, type, inSec, eight, beat, target, virtual }], sections: [...] }
 computeTimeline(choreo, patMap)  -> { placements: [{ idx, uid, p, item, first, last, counts:[{g,c}], hits:[{c,g,skipped?}], start, end }], endG, prevRG }
+planChoreography(patterns, sections, start) -> { items: [{ pid, rg, ext }], phrasesHit, phrasesTotal, small1sHit, small1sTotal }
+                                (DP over timeline position + previous R&G, pattern length and R&G/extension
+                                 counts; makes every phrase change after the start hit, then adds 2-4 R&Gs
+                                 and 2-4 mostly-short extensions at random places in the song and balances
+                                 small 1s against repeated pattern lengths and choreography length;
+                                 ties are random)
 targetOf(countEntry, showFives) -> 'phrase' | 'break' | 'small1' | 'five' | null
 beatFeel(countEntry)            -> 'down' (odd beats 1,3,5,7) | 'up' (even beats 2,4,6,8)
 clickKind(countEntry, accentFives) -> 'phrase' | 'break' | 'small1' | 'five' | 'beat'   (metronome sound)
@@ -112,7 +118,7 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
   colored border and a small `ext` label, with a matching legend entry. The legend has two rows: *Music* (target markers) and
   *Pattern* (dotted underline, ribbon and extension samples); Break entries only show when the song has a break. UI wording: "Potential Hit Points" (pattern editor) and "Potential Hit Points of Pattern"
   (timeline legend).
-- **Destructive actions** use a two-click "arm" pattern (`ui.delChoreoArm`, `ui.resetArm`, `ui.choreoClearArm`, `edit.delArm`),
+- **Destructive actions** use a two-click "arm" pattern (`ui.delChoreoArm`, `ui.resetArm`, `ui.choreoClearArm`, `ui.fillArm`, `edit.delArm`),
   not `confirm()`. The first click arms (label becomes "Click again to …"), any other click disarms.
 - The pattern editor modal works on a copy in `edit`. Call `syncEditFields()` before re-rendering it so typed text
   isn't lost.
@@ -266,6 +272,6 @@ Don't bump `version`, commit release metadata or create tags unless the maintain
 
 ## Ideas on the roadmap (not implemented)
 
-- **Solver**: suggest pattern combinations (with R&G/Ext) that put a chosen hit point on a chosen target count.
+- **Solver**: suggest pattern combinations for a chosen hit point on a chosen target count (`planChoreography` / "Fill for phrases" already targets every phrase change).
 - Optional spoken/automatic count-in as a separate setting (recorded samples; speechSynthesis timing is too unreliable).
 - **Real music**: load an audio file, tap or detect the beat grid and phrases, play along instead of the metronome.

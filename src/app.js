@@ -200,7 +200,7 @@ function normalize(d) {
 function clampBpm(v) { return Math.max(40, Math.min(220, Math.round(+v || 100))); }
 
 let state = loadInitial();
-let ui = { tab: 'patterns', sel: null, dragUid: null, dirty: false, delChoreoArm: false, delSongArm: false, resetArm: false, choreoClearArm: false };
+let ui = { tab: 'patterns', sel: null, dragUid: null, dirty: false, delChoreoArm: false, delSongArm: false, resetArm: false, choreoClearArm: false, fillArm: false };
 const patMap = () => Object.fromEntries(state.patterns.map(p => [p.id, p]));
 const curChoreo = () => state.choreographies.find(c => c.id === state.currentChoreo);
 const curSong = () => state.songs.find(s => s.id === state.currentSong) || state.songs[0];
@@ -359,7 +359,7 @@ function renderSong() {
 function renderHelp() {
   return `<div class="small" style="line-height:1.5">
   <p><b>Patterns</b> have a name, a length (6, 8, 10 …) and <b>hit points</b>, the pattern counts that can hit a 1 in the music (e.g. a whip on 3 or 5).</p>
-  <p><b>Choreography:</b> click patterns to add them. Drag the cards to reorder them.</p>
+  <p><b>Choreography:</b> click patterns to add them. Drag the cards to reorder them. <b>Fill for phrases</b> replaces the choreography with patterns from your library so that a hit point lands on every phrase change after the start; it also tries to hit small 1s, mixes up pattern lengths and adds 2-4 R&amp;Gs and 2-4 mostly-short extensions spread through the song.</p>
   <p><b>R&amp;G (Rock &amp; Go):</b> the pattern skips its last count (rock instead of anchor) and the next pattern starts on its 2. That's 2 counts shorter in total.</p>
   <p><b>Ext:</b> extends the pattern by +2, +4, +6 or +8 counts (e.g. an anchor extension).</p>
   <p><b>Start at count:</b> moves the whole choreography, e.g. to start on count 5 or in the second 8-count.</p>
@@ -388,6 +388,7 @@ function renderChoreography(choreo, tl, music) {
       ${ui.choreoRenaming ? `<input id="choreoRenameInp" type="text" value="${esc(choreo.name)}"> <button class="sm primary" data-a="choreo-ren-ok">OK</button>` : `<span class="muted">${esc(choreo.name)}</span>`}
       <span style="flex:1"></span>
       <label class="small muted">Start at count <input type="number" min="1" max="512" value="${choreo.start}" data-a="choreo-start" style="width:68px"></label>
+      <button class="sm primary" data-a="choreo-fill" title="Replace this choreography with patterns from the library so a hit point lands on every phrase change (small 1s when possible)">${ui.fillArm ? 'Replace choreography?' : 'Fill for phrases'}</button>
       ${choreo.items.length ? `<button class="sm" data-a="choreo-exp" title="Download this choreography as a JSON file (with the patterns it uses)">Export choreography</button>` : ''}
       ${choreo.items.length ? `<button class="sm danger" data-a="choreo-clear">${ui.choreoClearArm ? 'Click again to clear' : 'Clear'}</button>` : ''}
     </div>
@@ -1038,6 +1039,7 @@ document.addEventListener('click', ev => {
   if (a !== 'choreo-del' && ui.delChoreoArm) { ui.delChoreoArm = false; }
   if (a !== 'song-del' && ui.delSongArm) { ui.delSongArm = false; }
   if (a !== 'reset' && ui.resetArm) { ui.resetArm = false; }
+  if (a !== 'choreo-fill' && ui.fillArm) { ui.fillArm = false; render(); }
   if (a !== 'choreo-clear' && ui.choreoClearArm) { ui.choreoClearArm = false; render(); }
   switch (a) {
     case 'tab': ui.tab = el.dataset.v; render(); break;
@@ -1061,6 +1063,17 @@ document.addEventListener('click', ev => {
     case 'it-ext': { const [q, i] = findItem(el.dataset.uid); const it = q.items[i]; it.ext = it.ext >= 8 ? 0 : it.ext + 2; changed(); break; }
     case 'it-dup': { const [q, i] = findItem(el.dataset.uid); q.items.splice(i + 1, 0, Object.assign({}, q.items[i], { uid: uid() })); changed(); break; }
     case 'it-del': { const [q, i] = findItem(el.dataset.uid); q.items.splice(i, 1); if (ui.sel === el.dataset.uid) ui.sel = null; changed(); break; }
+    case 'choreo-fill': {
+      if (!ui.fillArm) { ui.fillArm = true; render(); break; }
+      ui.fillArm = false;
+      const plan = planChoreography(state.patterns, curSong().sections, choreo.start);
+      if (!plan.items.length) { toast('Add patterns to the library first'); render(); break; }
+      choreo.items = plan.items.map(it => ({ uid: uid(), pid: it.pid, rg: it.rg, ext: it.ext }));
+      ui.sel = null; changed();
+      toast(plan.phrasesTotal
+        ? `Filled: ${plan.phrasesHit}/${plan.phrasesTotal} phrase changes, ${plan.small1sHit}/${plan.small1sTotal} small 1s`
+        : 'Choreography filled');
+      break; }
     case 'choreo-exp': exportPayload('Export choreography', `wcs-choreography-${slug(choreo.name)}.json`, choreographyBundle(choreo)); break;
     case 'choreo-clear':
       if (!ui.choreoClearArm) { ui.choreoClearArm = true; render(); break; }
@@ -1145,7 +1158,7 @@ document.addEventListener('click', ev => {
 document.addEventListener('change', ev => {
   const el = ev.target;
   if (el.id === 'songSel') { state.currentSong = el.value; ui.sel = null; ui.songRenaming = false; changed(); if (metro.playing) metroRestart(); return; }
-  if (el.id === 'choreoSel') { state.currentChoreo = el.value; ui.sel = null; ui.choreoRenaming = false; ui.choreoClearArm = false; changed(); return; }
+  if (el.id === 'choreoSel') { state.currentChoreo = el.value; ui.sel = null; ui.choreoRenaming = false; ui.choreoClearArm = false; ui.fillArm = false; changed(); return; }
   const a = el.dataset.a; if (!a) return;
   if (a === 'choreo-start') { curChoreo().start = Math.max(1, Math.min(512, +el.value || 1)); changed(); }
   else if (a === 'sec-type') { const s = curSong().sections[+el.dataset.i]; s.type = el.value; s.len = SECTION_TYPES[el.value].len; changed(); }

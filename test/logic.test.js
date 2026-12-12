@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildMusic, computeTimeline, targetOf } = require('../src/logic.js');
+const { buildMusic, computeTimeline, planChoreography, targetOf } = require('../src/logic.js');
 
 const PM = {
   six:   { len: 6, hits: [3] },
@@ -53,6 +53,36 @@ test('Start offset shifts the whole choreography', () => {
   const tl = computeTimeline({ start: 5, items: [item('six')] }, PM);
   assert.equal(tl.placements[0].start, 4);
   assert.equal(tl.endG, 10);
+});
+
+test('planChoreography fills the song and puts a hit on every phrase change', () => {
+  const pats = Object.entries(PM).map(([id, p]) => Object.assign({ id }, p));
+  const song = [1, 2, 3, 4].map(() => ({ type: 'phrase', len: 32 }));
+  const plan = planChoreography(pats, song, 1);
+  // The phrase change at the start counts as hit; the other three need a pattern hit.
+  assert.equal(plan.phrasesTotal, 3);
+  assert.equal(plan.phrasesHit, 3);
+  // Small 1s are a bonus, not a requirement.
+  assert.ok(plan.small1sHit >= 0 && plan.small1sHit <= plan.small1sTotal);
+  assert.ok(plan.items.every(it => pats.some(p => p.id === it.pid)));
+
+  const pm = Object.fromEntries(pats.map(p => [p.id, p]));
+  const tl = computeTimeline({ start: 1, items: plan.items.map((it, i) => Object.assign({ uid: 'p' + i }, it)) }, pm);
+  const hitGs = new Set(tl.placements.flatMap(pl => pl.hits.filter(h => h.g != null).map(h => h.g)));
+  buildMusic(song, 0).counts.filter(c => c.target === 'phrase' && c.g > 0).forEach(c => assert.ok(hitGs.has(c.g), `phrase at g=${c.g} is hit`));
+});
+
+test('planChoreography can hit every phrase change of a simple pattern library', () => {
+  const plan = planChoreography([{ id: 'p8', len: 8, hits: [1] }], [{ type: 'phrase', len: 32 }, { type: 'phrase', len: 32 }], 1);
+  assert.equal(plan.phrasesHit, plan.phrasesTotal);
+  assert.equal(plan.phrasesTotal, 1);
+  assert.ok(plan.small1sHit >= 0 && plan.small1sHit <= plan.small1sTotal);
+  assert.equal(plan.items.length, 8);
+});
+
+test('planChoreography returns nothing without patterns', () => {
+  const plan = planChoreography([], [{ type: 'phrase', len: 32 }], 1);
+  assert.deepEqual(plan, { items: [], phrasesHit: 0, phrasesTotal: 0, small1sHit: 0, small1sTotal: 0 });
 });
 
 test('hit points map to song counts; a hit on the skipped 1 is flagged', () => {
