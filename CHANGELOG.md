@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-12
+
 ### Added
 
 - **Fill for phrases** builds a choreography from the pattern library that puts a hit point on every phrase change after the start, preferring solutions that also hit small 1s and mix pattern lengths instead of repeating one pattern. It uses 2-4 R&Gs and 2-4 extensions (mostly +2/+4) at random places in the song.
