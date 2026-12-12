@@ -2,6 +2,7 @@
 
 const APP_VERSION_RAW = '__APP_VERSION__';
 const APP_VERSION = APP_VERSION_RAW.startsWith('__') ? 'dev' : APP_VERSION_RAW;
+const CHANGELOG_URL = 'https://github.com/michaelkebe/wcs-musicality-planner/blob/master/CHANGELOG.md';
 const STORAGE_KEY = 'wcs-musicality-planner:state:v1';
 
 const TARGET_LABEL = { phrase: 'Phrase change', break: 'Break', small1: 'Small 1', five: '5' };
@@ -238,7 +239,7 @@ function render() {
   const keepFocus = app.contains(document.activeElement) ? focusSelector(document.activeElement) : null;
   app.innerHTML = `
   <header>
-    <h1>WCS <span>Musicality</span> Planner <small style="font-weight:400;font-size:11px;opacity:.6">${esc(APP_VERSION === 'dev' ? 'dev' : 'v' + APP_VERSION)}</small></h1>
+    <h1>WCS <span>Musicality</span> Planner <small style="font-weight:400;font-size:11px;opacity:.6"><a href="${CHANGELOG_URL}" target="_blank" rel="noopener" title="View the changelog">${esc(APP_VERSION === 'dev' ? 'dev' : 'v' + APP_VERSION)}</a></small></h1>
     <span class="libgroup">
       <span class="lbl">Song</span>
       <select id="songSel" title="Song structure">${state.songs.map(s => `<option value="${esc(s.id)}" ${s.id === state.currentSong ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>

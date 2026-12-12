@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The version number in the header links to the changelog.
+
 ### Changed
 
 - The default choreography is now called "Classic 6-6-6-8", matching its four patterns (6-6-6-8).
