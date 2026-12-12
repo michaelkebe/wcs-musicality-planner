@@ -124,7 +124,7 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
 - **The playhead must not trigger `render()`**. `applyNow()` only toggles the `.now` class on
   `.cell[data-g]` and `.playing` on chips, and updates `#mPos`. `render()` calls `applyNow(false)` at the end
   so the playhead survives re-renders. Keep `data-g` on grid cells.
-- Range, tempo and settings are re-read on every scheduler tick, so edits during playback take effect.
+- Range, tempo (`curSong().bpm`) and settings are re-read on every scheduler tick, so edits during playback take effect.
 - `AudioContext` is created lazily inside the Play click (browser autoplay rules, iOS).
 - Sounds are in `CLICK`. Every 1 must stay higher-pitched than regular beats (maintainer requirement).
 - Transport is a fixed bar at the bottom (`renderTransport`). `body` has bottom padding for it.
@@ -155,11 +155,11 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
 {
   version: 2,
   patterns:  [{ id, name, len, hits: [3, 5], color: '#rrggbb', note }],
-  songs:     [{ id, name, sections: [{ type: 'phrase' | 'half' | 'extra8' | 'break', len }] }],
+  songs:     [{ id, name, bpm, sections: [{ type: 'phrase' | 'half' | 'extra8' | 'break', len }] }],
   sequences: [{ id, name, start, items: [{ uid, pid, rg, ext }] }],   // pid -> patterns[].id
   current:     '<sequence id>',
   currentSong: '<song id>',
-  settings:  { showFives, onlyTargets, bpm, volume, loop, follow, hitSound, accentFives }
+  settings:  { showFives, onlyTargets, volume, loop, follow, hitSound, accentFives }
 }
 ```
 
@@ -167,6 +167,9 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
 - New fields must be optional, with defaults applied in `normalize()`.
 - `validState()` must keep accepting old files. A v1 file has one flat `song: [...]` array; `normalize()`
   turns it into `songs: [{ name: 'Song 1', sections }]` and deletes `song`.
+- The tempo belongs to the song (`songs[].bpm`, 40–220). Older files have one global `settings.bpm`; a song
+  without its own `bpm` gets that legacy value. `setBpm()` edits `curSong().bpm`, and the transport re-reads it
+  on every scheduler tick.
 - `normalize()` also validates untrusted input from imported JSON and the embedded data: IDs and item UIDs
   must be safe tokens (they are used in `data-…` attributes), colors must be hex, lengths/start are clamped,
   malformed entries are dropped. A rejected ID is regenerated and the sequence items follow their pattern.

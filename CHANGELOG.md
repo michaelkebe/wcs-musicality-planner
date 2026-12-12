@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The metronome always plays the whole song. The **Song / Sequence** playback switch in the bottom bar was removed; the Sequence picker at the top still chooses which choreography is shown.
+- The tempo now belongs to the song structure: switching songs switches the BPM, and exported song files include it. Older files carry their global tempo over to the migrated song(s).
 
 ### Security
 

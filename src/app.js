@@ -44,7 +44,7 @@ function defaultState() {
   const s2 = { id: uid(), name: 'Rock & Go: whip on the phrase', start: 1, items: [
     item('Sugar Push', true), item('Left Side Pass'), item('Sugar Tuck'), item('Inside Turn'), item('Free Spin'), item('Whip')
   ] };
-  const song = { id: uid(), name: 'Song 1', sections: [1, 2, 3, 4].map(() => ({ type: 'phrase', len: 32 })) };
+  const song = { id: uid(), name: 'Song 1', bpm: 100, sections: [1, 2, 3, 4].map(() => ({ type: 'phrase', len: 32 })) };
   return {
     version: 2,
     patterns,
@@ -52,7 +52,7 @@ function defaultState() {
     sequences: [s2, s1],
     current: s2.id,
     currentSong: song.id,
-    settings: { showFives: false, onlyTargets: false, bpm: 100, volume: 0.7, loop: true, follow: true, hitSound: false, accentFives: false }
+    settings: { showFives: false, onlyTargets: false, volume: 0.7, loop: true, follow: true, hitSound: false, accentFives: false }
   };
 }
 
@@ -113,10 +113,11 @@ function cleanSections(arr) {
 }
 function normalize(d) {
   const ds = d.settings && typeof d.settings === 'object' && !Array.isArray(d.settings) ? d.settings : {};
+  // Older files stored one global tempo; songs now carry their own. Give songs without a bpm the old one.
+  const legacyBpm = ds.bpm == null ? 100 : clampBpm(ds.bpm);
   d.settings = {
     showFives: !!ds.showFives,
     onlyTargets: !!ds.onlyTargets,
-    bpm: clampBpm(ds.bpm),
     volume: Math.max(0, Math.min(1, safeNumber(ds.volume, 0.7))),
     loop: ds.loop == null ? true : !!ds.loop,
     follow: ds.follow == null ? true : !!ds.follow,
@@ -170,9 +171,10 @@ function normalize(d) {
   d.songs = rawSongs.filter(s => s && typeof s === 'object' && !Array.isArray(s)).map((s, i) => ({
     id: safeId(s.id, usedSongIds),
     name: s.name == null ? 'Song ' + (i + 1) : String(s.name),
+    bpm: s.bpm == null ? legacyBpm : clampBpm(s.bpm),
     sections: cleanSections(s.sections)
   }));
-  if (!d.songs.length) d.songs = [{ id: uid(), name: 'Song 1', sections: [{ type: 'phrase', len: 32 }] }];
+  if (!d.songs.length) d.songs = [{ id: uid(), name: 'Song 1', bpm: legacyBpm, sections: [{ type: 'phrase', len: 32 }] }];
   if (!d.songs.some(s => s.id === d.currentSong)) d.currentSong = d.songs[0].id;
   d.version = 2;
   return d;
@@ -305,7 +307,7 @@ function renderSong() {
   const song = curSong();
   const total = song.sections.reduce((a, s) => a + s.len, 0);
   return `
-  <h2>Song structure <span class="grow"></span><span class="small muted">${total} counts</span></h2>
+  <h2>Song structure <span class="grow"></span><span class="small muted">${song.bpm} BPM · ${total} counts</span></h2>
   <div class="songname">
     <span class="name">${esc(song.name)}</span>
     <button class="sm" data-a="song-exp" title="Download this song structure as a JSON file">Export song</button>
@@ -346,9 +348,9 @@ function renderHelp() {
   <p><b>Start at count:</b> moves the whole sequence, e.g. to start on count 5 or in the second 8-count.</p>
   <p><b>Grid:</b> one row is an 8-count. The colored line on top marks the music: <span class="bdg phrase">Phrase change</span> <span class="bdg small1">Small 1</span> <span class="bdg break">Break</span>. Potential hit points of a pattern are underlined with dots. When one lands on a target, the cell gets a gold ribbon in its top left corner (it flashes when the metronome plays that beat): <b>PC</b> = phrase change, <b>1</b> = small 1, <b>BRK</b> = break.</p>
   <p><b>Count-in</b> (button next to Play, or key <b>C</b>): works like Tap and Play together. Tap it on the beat like a dance teacher counting in: <b>5, 6, 7, 8, 1</b>. Each tap sounds a wood block; the taps set the tempo, and on the <b>1</b> playback starts right away at that tempo. It always leads into a 1: if the start point (e.g. a selected pattern) isn't on a 1, playback starts at the 1 of that 8-count, which is outlined while you count. A pause of more than 2 s starts over, <b>Esc</b> cancels.</p>
-  <p><b>Jump while playing:</b> while the metronome runs, click any beat in the timeline and playback continues from that beat right away. In <i>Sequence</i> mode you can also click before the sequence start (lead-in).</p>
+  <p><b>Jump while playing:</b> while the metronome runs, click any beat in the song and playback continues from that beat right away.</p>
   <p><b>Down / up beats:</b> odd beats (1, 3, 5, 7) are down beats, even beats (2, 4, 6, 8) are up beats. Up beats are shaded very lightly in the grid, and while playing you see "down" or "up" next to the count.</p>
-  <p><b>Metronome</b> (bar at the bottom): <b>Space</b> starts and stops it. Every <b>1</b> has a higher pitch, and phrase changes and breaks are highest. The current count is highlighted in the grid. Playback always covers the whole song. If a pattern is selected, playback starts at that pattern. <b>Tap</b> sets the tempo from your taps.</p>
+  <p><b>Metronome</b> (bar at the bottom): <b>Space</b> starts and stops it. Every <b>1</b> has a higher pitch, and phrase changes and breaks are highest. The current count is highlighted in the grid. Playback always covers the whole song, and the tempo belongs to the song: switching song structures switches the BPM. If a pattern is selected, playback starts at that pattern. <b>Tap</b> sets the current song's tempo from your taps.</p>
   <p><b>Saving:</b> ${storage ? 'your work is saved automatically in this browser.' : 'this browser does not allow local storage, so changes are lost on reload.'} The <b>Song</b> and <b>Sequence</b> menus at the top hold several named songs and sequences. <b>Export all</b> writes one JSON file with everything; the ⤓ button on a pattern card, <b>Export song</b> and <b>Export sequence</b> save just that item. <b>Import</b> accepts any of these files, and a sequence file brings the patterns it uses. <b>Save app + data</b> makes an offline HTML file with your data inside.</p>
   </div>`;
 }
@@ -505,10 +507,10 @@ const LOOKAHEAD = 0.12, TICK_MS = 25;
 const metro = { ctx: null, master: null, bus: null, playing: false, timer: null, raf: null, g: 0, nextTime: 0, queue: [], curG: -1, endAt: null, range: null, taps: [], noise: null };
 
 function metroCalc() {
-  const seq = curSeq(); const tl = computeTimeline(seq, patMap());
-  const music = buildMusic(curSong().sections, tl.endG);
+  const seq = curSeq(); const song = curSong(); const tl = computeTimeline(seq, patMap());
+  const music = buildMusic(song.sections, tl.endG);
   const totalCounts = songLen();
-  return { seq, tl, music, songLen: totalCounts };
+  return { seq, tl, music, songLen: totalCounts, bpm: song.bpm };
 }
 function hitAt(tl, g) {
   for (const pl of tl.placements) for (const h of pl.hits) if (h.g === g) return true;
@@ -562,7 +564,7 @@ function playHit(t) {
 }
 function metroSchedule() {
   const ctx = metro.ctx; if (!ctx || !metro.playing) return;
-  const { seq, tl, music, songLen } = metroCalc();
+  const { seq, tl, music, songLen, bpm } = metroCalc();
   // Re-read the range so edits during playback (patterns, song, tempo) take effect.
   const live = playRange('song', music, tl, seq, songLen, null);
   metro.range.start = live.start; metro.range.end = live.end;
@@ -572,7 +574,7 @@ function metroSchedule() {
     playClick(clickKind(entry, state.settings.accentFives), metro.nextTime);
     if (state.settings.hitSound && hitAt(tl, g)) playHit(metro.nextTime);
     metro.queue.push({ g, t: metro.nextTime });
-    metro.nextTime += 60 / state.settings.bpm;
+    metro.nextTime += 60 / bpm;
     metro.g++;
     const r = metro.range;
     if (metro.g >= r.end) {
@@ -747,9 +749,9 @@ function hideCountIn() {
   const el = document.getElementById('ciPop'); if (el) el.className = 'ci-pop';
 }
 function setBpm(v) {
-  state.settings.bpm = clampBpm(v); persist();
+  curSong().bpm = clampBpm(v); persist();
   const n = document.getElementById('mBpmNum'), r = document.getElementById('mBpmRange');
-  if (n) n.value = state.settings.bpm; if (r) r.value = state.settings.bpm;
+  if (n) n.value = curSong().bpm; if (r) r.value = curSong().bpm;
 }
 function tapTempo() {
   const now = performance.now();
@@ -796,16 +798,17 @@ function scrollCellIntoView(cell) {
 }
 
 function renderTransport(tl) {
-  const s = state.settings; const selPl = ui.sel ? tl.placements.find(p => p.uid === ui.sel) : null;
+  const s = state.settings; const bpm = curSong().bpm;
+  const selPl = ui.sel ? tl.placements.find(p => p.uid === ui.sel) : null;
   return `<div class="transport ${metro.playing ? 'is-playing' : ''}">
     <button class="play ${metro.playing ? 'on' : ''}" data-a="m-play" title="Play / stop (Space)">${metro.playing ? '■ Stop' : (selPl ? `▶ Play from #${selPl.idx + 1}` : '▶ Play')}</button>
     <button class="countin ${countInActive() ? 'on' : ''}" data-a="m-count" title="Count-in (C): tap 5, 6, 7, 8, 1 on the beat. The taps set the tempo and playback starts on the 1${selPl ? ` of pattern #${selPl.idx + 1}'s 8-count` : ''}. Pause over 2 s = start over, Esc = cancel."><span class="ci-lbl">Count-in</span>${COUNT_IN_TAPS.map((n, i) => `<span data-i="${i}" class="${i < ci.taps.length - 1 ? 'done' : i === ci.taps.length - 1 ? 'cur' : ''}">${n}</span>`).join('')}</button>
-    <div class="tgroup">
+    <div class="tgroup" title="This song's tempo">
       <button class="sm" data-a="m-bpm-step" data-v="-1" title="-1 BPM">−</button>
-      <input type="range" id="mBpmRange" min="40" max="220" value="${s.bpm}" data-a="m-bpm-range" aria-label="Tempo">
+      <input type="range" id="mBpmRange" min="40" max="220" value="${bpm}" data-a="m-bpm-range" aria-label="Tempo">
       <button class="sm" data-a="m-bpm-step" data-v="1" title="+1 BPM">+</button>
-      <input type="number" id="mBpmNum" min="40" max="220" value="${s.bpm}" data-a="m-bpm" aria-label="BPM"><span class="small muted">BPM</span>
-      <button class="sm" data-a="m-tap" title="Tap the beat to set the tempo">Tap</button>
+      <input type="number" id="mBpmNum" min="40" max="220" value="${bpm}" data-a="m-bpm" aria-label="BPM"><span class="small muted">BPM</span>
+      <button class="sm" data-a="m-tap" title="Tap the beat to set this song's tempo">Tap</button>
     </div>
     <div class="tgroup">
       <label class="chk small"><input type="checkbox" data-a="m-loop" ${s.loop ? 'checked' : ''}>Loop</label>
@@ -1065,7 +1068,7 @@ document.addEventListener('click', ev => {
       curSong().sections = v === '4' ? [ph(), ph(), ph(), ph()] : v === '8' ? Array.from({ length: 8 }, ph)
         : [ph(), ph(), { type: 'extra8', len: 8 }, ph(), { type: 'break', len: 8 }, ph(), ph()];
       changed(); break; }
-    case 'song-new': { const song = { id: uid(), name: 'Song ' + (state.songs.length + 1), sections: [1, 2, 3, 4].map(() => ({ type: 'phrase', len: 32 })) }; state.songs.push(song); state.currentSong = song.id; ui.songRenaming = false; changed(); break; }
+    case 'song-new': { const song = { id: uid(), name: 'Song ' + (state.songs.length + 1), bpm: curSong().bpm, sections: [1, 2, 3, 4].map(() => ({ type: 'phrase', len: 32 })) }; state.songs.push(song); state.currentSong = song.id; ui.songRenaming = false; changed(); break; }
     case 'song-dup': {
       const song = JSON.parse(JSON.stringify(curSong()));
       song.id = uid(); song.name = curSong().name + ' (copy)';
@@ -1090,7 +1093,7 @@ document.addEventListener('click', ev => {
       if (ev.detail > 0 && performance.now() - lastPress < 1500) break;
       if (a === 'm-play') metroToggle(); else if (a === 'm-count') metroCountIn(); else tapTempo();
       break;
-    case 'm-bpm-step': setBpm(state.settings.bpm + (+el.dataset.v)); break;
+    case 'm-bpm-step': setBpm(curSong().bpm + (+el.dataset.v)); break;
     case 'import': openImport(); break;
     case 'export': openExport(); break;
     case 'saveapp': saveApp(); break;
@@ -1160,7 +1163,7 @@ document.addEventListener('touchend', unlockAudio, { passive: true });
 document.addEventListener('input', ev => {
   const el = ev.target; const a = el.dataset && el.dataset.a;
   if (a === 'm-vol') { state.settings.volume = +el.value; if (metro.master) metro.master.gain.value = state.settings.volume; }
-  else if (a === 'm-bpm-range') { state.settings.bpm = clampBpm(el.value); const n = document.getElementById('mBpmNum'); if (n) n.value = state.settings.bpm; }
+  else if (a === 'm-bpm-range') { curSong().bpm = clampBpm(el.value); const n = document.getElementById('mBpmNum'); if (n) n.value = curSong().bpm; }
 });
 document.addEventListener('change', ev => { if (ev.target.dataset && ev.target.dataset.a === 'm-bpm-range') { setBpm(ev.target.value); } });
 document.addEventListener('keydown', ev => {

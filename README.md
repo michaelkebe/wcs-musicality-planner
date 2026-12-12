@@ -4,7 +4,7 @@ Plan **West Coast Swing** pattern sequences and see which hit points land on **p
 
 - Pattern library with name, length (3, 6, 8, 10 …), hit points, color and note (pre-filled, fully editable)
 - Sequences with **Rock & Go** (skip the last count, next pattern starts on its 2) and **extensions** (+2 / +4)
-- Song structures: several named songs, each built from phrases, half phrases, extra 8s and breaks
+- Song structures: several named songs, each with its own tempo, built from phrases, half phrases, extra 8s and breaks
 - Timeline grid (one row = one 8-count); a potential hit point that lands on a phrase change, small 1 or break gets a gold corner ribbon (PC / 1 / BRK) that flashes when the metronome plays it; up beats (even) lightly shaded, down beats (odd) plain
 - **Metronome** with a moving playhead in the grid: higher pitch on every 1 (highest on phrase changes and breaks), tap tempo, loop, follow, optional hit-point sound. **Space** plays and stops it.
 - Autosave in the browser, plus JSON import/export (everything, or one pattern, song structure or sequence at a time) and a standalone offline HTML
@@ -133,7 +133,7 @@ The bar at the bottom of the page:
 | ▶ Play / ■ Stop | Start or stop (keyboard: **Space**). If a pattern is selected, playback starts at that pattern. |
 | **Count-in** (next to Play, key **C**) | Tap + Play in one: tap **5, 6, 7, 8, 1** on the beat like a dance teacher. Each tap sounds a wood block; the taps set the tempo, and on the **1** playback starts right away at that tempo. Reacts on press. Always leads into a 1 (snaps the start back to the 1 of its 8-count, outlined while counting). Pause > 2 s starts over, Esc cancels. |
 | Click a beat (while playing) | Playback jumps to that beat immediately. Playback always covers the whole song, so any beat before the end can be clicked. |
-| BPM slider, −/+, number, **Tap** | Tempo 40–220 BPM. Tap the beat a few times to set it. |
+| BPM slider, −/+, number, **Tap** | Tempo 40–220 BPM. Each song structure has its own tempo, so switching songs switches the BPM. Tap the beat a few times to set it. |
 | Loop / Follow | Repeat at the end; keep the current count in view by scrolling |
 | Hit sound | Extra "clap" on every pattern hit point, so you can hear whether it lands on a 1 |
 | Accent 5s | Slightly higher click on beat 5 |
@@ -149,9 +149,9 @@ On phones, turn off silent mode if you hear nothing.
   next to its picker. All songs and sequences live side by side.
 - **Export all / Import** in the top bar: one JSON file to back up, move between devices or share everything.
 - **Single items**: the ⤓ button on a pattern card, **Export song** in the *Song structure* tab and
-  **Export sequence** next to the sequence save one item as its own JSON file. A sequence file carries the
-  patterns it uses, so it works on another device. Import accepts any of these files: a known pattern is
-  updated, a new one is added, and a sequence brings its missing patterns along.
+  **Export sequence** next to the sequence save one item as its own JSON file. A song file carries its sections
+  and tempo; a sequence file carries the patterns it uses, so it works on another device. Import accepts any of
+  these files: a known pattern is updated, a new one is added, and a sequence brings its missing patterns along.
 - **Save app + data**: downloads a single HTML file with your data inside, which works offline.
 - **Reset**: restores the default patterns, songs and sequences. (Existing browsers keep their saved library, so use Reset to get new defaults after an update.)
 
