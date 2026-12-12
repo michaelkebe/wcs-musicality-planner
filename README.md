@@ -148,11 +148,11 @@ On phones, turn off silent mode if you hear nothing.
 - The top bar keeps a **Song** menu and a **Choreography** menu: create, duplicate, rename and delete each one
   next to its picker. All songs and choreographies live side by side.
 - **Export all / Import** in the top bar: one JSON file to back up, move between devices or share everything.
-- **Single items**: the ⤓ button on a pattern card, **Export song** in the *Song structure* tab and
-  **Export choreography** next to the choreography save one item as its own JSON file. A song file carries its
-  sections and tempo; a choreography file carries the patterns it uses, so it works on another device. Import
-  accepts any of these files: a known pattern is updated, a new one is added, and a choreography brings its
-  missing patterns along.
+- **Single items**: **Export library** in the Patterns panel saves all patterns as one JSON file; the ⤓ button
+  on a pattern card, **Export song** in the *Song structure* tab and **Export choreography** next to the
+  choreography save one item. A song file carries its sections and tempo; a choreography file carries the
+  patterns it uses, so it works on another device. Import accepts any of these files: known patterns are
+  updated by ID, new ones are added, and a choreography brings its missing patterns along.
 - **Save app + data**: downloads a single HTML file with your data inside, which works offline.
 - **Reset**: restores the default patterns, songs and choreographies. (Existing browsers keep their saved library, so use Reset to get new defaults after an update.)
 

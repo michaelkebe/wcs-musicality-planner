@@ -183,17 +183,18 @@ Besides the everything file (`wcs-musicality.json`), each item can be saved on i
 
 ```js
 { app: 'wcs-musicality-planner', kind: 'pattern',  version: 3, pattern: { ... } }
+{ app: 'wcs-musicality-planner', kind: 'patterns', version: 3, patterns: [ ... ] }
 { app: 'wcs-musicality-planner', kind: 'song',     version: 3, song: { ... } }
 { app: 'wcs-musicality-planner', kind: 'choreography', version: 3, choreography: { ... },
   patterns: [ ...patterns used by the choreography... ] }
 ```
 
-- `importKind()` detects the four shapes (`'sequence'` is accepted as the old name for a choreography); the
+- `importKind()` detects the five shapes (`'sequence'` is accepted as the old name for a choreography); the
   same Import dialog accepts all of them.
 - Single items go through `normalize()` too (wrapped in a state-shaped shell), so the hardening applies.
-- Importing a pattern updates the pattern with the same ID, otherwise it is added. A choreography file reuses
-  patterns that already exist (by ID) and adds the missing ones; a choreography or song with a known ID gets a
-  fresh ID. Choreography files are self-contained so they work on another device.
+- Importing a pattern or a pattern library updates patterns with the same ID, otherwise they are added. A
+  choreography file reuses patterns that already exist (by ID) and adds the missing ones; a choreography or
+  song with a known ID gets a fresh ID. Choreography files are self-contained so they work on another device.
 - Exports open the shared `exportPayload()` preview modal (download or copy), and `ui.exp` holds the
   filename/payload for the download button.
 

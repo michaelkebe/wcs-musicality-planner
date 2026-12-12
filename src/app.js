@@ -290,7 +290,7 @@ function nextFit(p, tl, music) {
 
 function renderLibrary(tl, music) {
   return `
-  <h2>Pattern library <span class="grow"></span><button class="sm primary" data-a="pat-new">+ Pattern</button></h2>
+  <h2>Pattern library <span class="grow"></span><button class="sm" data-a="pat-lib-exp" title="Download every pattern as one JSON file">Export library</button><button class="sm primary" data-a="pat-new">+ Pattern</button></h2>
   <div class="small muted" style="margin-bottom:8px">Click a pattern to add it to the choreography. The badges show where each hit point would land if you added the pattern <b>next</b>.</div>
   ${state.patterns.map(p => {
     const nf = nextFit(p, tl, music);
@@ -358,7 +358,7 @@ function renderHelp() {
   <p><b>Jump while playing:</b> while the metronome runs, click any beat in the song and playback continues from that beat right away.</p>
   <p><b>Down / up beats:</b> odd beats (1, 3, 5, 7) are down beats, even beats (2, 4, 6, 8) are up beats. Up beats are shaded very lightly in the grid, and while playing you see "down" or "up" next to the count.</p>
   <p><b>Metronome</b> (bar at the bottom): <b>Space</b> starts and stops it. Every <b>1</b> has a higher pitch, and phrase changes and breaks are highest. The current count is highlighted in the grid. Playback always covers the whole song, and the tempo belongs to the song: switching song structures switches the BPM. If a pattern is selected, playback starts at that pattern. <b>Tap</b> sets the current song's tempo from your taps.</p>
-  <p><b>Saving:</b> ${storage ? 'your work is saved automatically in this browser.' : 'this browser does not allow local storage, so changes are lost on reload.'} The <b>Song</b> and <b>Choreography</b> menus at the top hold several named songs and choreographies. <b>Export all</b> writes one JSON file with everything; the ⤓ button on a pattern card, <b>Export song</b> and <b>Export choreography</b> save just that item. <b>Import</b> accepts any of these files, and a choreography file brings the patterns it uses. <b>Save app + data</b> makes an offline HTML file with your data inside.</p>
+  <p><b>Saving:</b> ${storage ? 'your work is saved automatically in this browser.' : 'this browser does not allow local storage, so changes are lost on reload.'} The <b>Song</b> and <b>Choreography</b> menus at the top hold several named songs and choreographies. <b>Export all</b> writes one JSON file with everything; <b>Export library</b> saves all patterns, the ⤓ button on a pattern card, <b>Export song</b> and <b>Export choreography</b> save just that item. <b>Import</b> accepts any of these files, and a choreography file brings the patterns it uses. <b>Save app + data</b> makes an offline HTML file with your data inside.</p>
   </div>`;
 }
 
@@ -905,6 +905,7 @@ function slug(s) {
   return String(s || 'item').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'item';
 }
 function patternBundle(p) { return { app: FILE_APP, kind: 'pattern', version: 3, pattern: p }; }
+function patternLibraryBundle() { return { app: FILE_APP, kind: 'patterns', version: 3, patterns: state.patterns }; }
 function songBundle(s) { return { app: FILE_APP, kind: 'song', version: 3, song: s }; }
 function choreographyBundle(choreo) {
   const used = [...new Set(choreo.items.map(it => it.pid))];
@@ -926,7 +927,7 @@ function openExport() { exportPayload('Export everything', 'wcs-musicality.json'
 function openImport() {
   document.getElementById('modal-root').innerHTML = `<div class="ov" data-a="ov"><div class="modal">
     <h3>Import</h3>
-    <p class="small muted">Works with an everything file, a single pattern, a song structure or a choreography. A choreography file brings the patterns it uses.</p>
+    <p class="small muted">Works with an everything file, a pattern library, a single pattern, a song structure or a choreography. A choreography file brings the patterns it uses.</p>
     <div class="f"><label>From file (.json)</label><input type="file" id="impFile" accept=".json,application/json"></div>
     <div class="f"><label>…or paste JSON</label><textarea id="impTxt" rows="9" placeholder='{"app": "...", "kind": "pattern", ...}'></textarea></div>
     <div class="f"><label>Mode for an everything file</label>
@@ -942,6 +943,7 @@ function openImport() {
 function importKind(d) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
   if (d.kind === 'pattern') return 'pattern';
+  if (d.kind === 'patterns') return 'patterns';
   if (d.kind === 'song') return 'song';
   if (d.kind === 'choreography' || d.kind === 'sequence') return 'choreography'; // 'sequence' = old files
   return validState(d) ? 'all' : null;
@@ -950,6 +952,7 @@ function importKind(d) {
 function normalizeOne(kind, d) {
   const base = { version: 3, settings: {}, patterns: [], choreographies: [], songs: [] };
   if (kind === 'pattern') base.patterns = [d.pattern];
+  if (kind === 'patterns') base.patterns = Array.isArray(d.patterns) ? d.patterns : [];
   if (kind === 'choreography') { base.patterns = Array.isArray(d.patterns) ? d.patterns : []; base.choreographies = [d.choreography || d.sequence]; }
   if (kind === 'song') base.songs = [d.song];
   return normalize(base);
@@ -960,16 +963,19 @@ function importPayload(d, mode) {
   const kind = importKind(d);
   if (!kind) { toast('This file is not a planner export'); return null; }
   if (kind !== 'all') {
-    const ok = { pattern: d.pattern, song: d.song, choreography: d.choreography || d.sequence }[kind];
-    if (!ok || typeof ok !== 'object' || Array.isArray(ok)) { toast(`No ${kind} in that file`); return null; }
+    const ok = kind === 'patterns' ? d.patterns : { pattern: d.pattern, song: d.song, choreography: d.choreography || d.sequence }[kind];
+    if (!ok || (kind !== 'patterns' && (typeof ok !== 'object' || Array.isArray(ok)))) { toast(`No ${kind} in that file`); return null; }
     const nd = normalizeOne(kind, d);
-    if (kind === 'pattern') {
-      if (!nd.patterns.length) { toast('No pattern in that file'); return null; }
-      const p = nd.patterns[0];
-      const i = state.patterns.findIndex(x => x.id === p.id);
-      if (i >= 0) state.patterns[i] = p; else state.patterns.push(p);
+    if (kind === 'pattern' || kind === 'patterns') {
+      if (!nd.patterns.length) { toast('No patterns in that file'); return null; }
+      let added = 0, updated = 0;
+      nd.patterns.forEach(p => {
+        const i = state.patterns.findIndex(x => x.id === p.id);
+        if (i >= 0) { state.patterns[i] = p; updated++; } else { state.patterns.push(p); added++; }
+      });
       ui.tab = 'patterns';
-      return (i >= 0 ? 'Updated pattern ' : 'Imported pattern ') + `"${p.name}"`;
+      if (kind === 'pattern') return (updated ? 'Updated pattern ' : 'Imported pattern ') + `"${nd.patterns[0].name}"`;
+      return `Imported pattern library: ${added} new, ${updated} updated`;
     }
     if (kind === 'choreography') {
       if (!nd.choreographies.length) { toast('No choreography in that file'); return null; }
@@ -1042,6 +1048,7 @@ document.addEventListener('click', ev => {
       const p = state.patterns.find(x => x.id === el.dataset.id);
       if (p) exportPayload('Export pattern', `wcs-pattern-${slug(p.name)}.json`, patternBundle(p));
       break; }
+    case 'pat-lib-exp': exportPayload('Export pattern library', 'wcs-patterns.json', patternLibraryBundle()); break;
     case 'it-sel': { const u = el.dataset.uid; ui.sel = ui.sel === u ? null : u; render(); break; }
     case 'it-rg': { const [q, i] = findItem(el.dataset.uid); q.items[i].rg = !q.items[i].rg; changed(); break; }
     case 'it-ext': { const [q, i] = findItem(el.dataset.uid); const it = q.items[i]; it.ext = it.ext >= 4 ? 0 : it.ext + 2; changed(); break; }

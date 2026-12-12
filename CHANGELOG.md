@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Export library** saves the whole pattern library as one JSON file (`wcs-patterns.json`). Importing it adds new patterns and updates patterns with a matching ID, so choreographies stay linked.
 - Several named song structures, managed from the top bar next to the choreography picker: create, duplicate, rename and delete. Each song keeps its own sections.
 - Per-item save and share: every pattern card has an export button, and the song and choreography panels export the current song or choreography. A choreography file carries the patterns it uses, so it imports on another device.
 - Import recognizes an everything file or a single pattern, song structure or choreography. An imported pattern with a known ID is updated, missing patterns from a choreography file are added, and a song or choreography with a known ID gets a fresh ID.
