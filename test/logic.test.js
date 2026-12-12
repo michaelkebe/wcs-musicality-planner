@@ -77,7 +77,14 @@ test('planChoreography can hit every phrase change of a simple pattern library',
   assert.equal(plan.phrasesHit, plan.phrasesTotal);
   assert.equal(plan.phrasesTotal, 1);
   assert.ok(plan.small1sHit >= 0 && plan.small1sHit <= plan.small1sTotal);
-  assert.equal(plan.items.length, 8);
+  // Extensions and R&G may change the number of items, but the choreography must still
+  // cover the whole 64-count song.
+  assert.ok(plan.items.length > 0);
+  const tl = computeTimeline(
+    { start: 1, items: plan.items.map((it, i) => Object.assign({ uid: 'p' + i }, it)) },
+    { p8: { len: 8, hits: [1] } }
+  );
+  assert.ok(tl.endG >= 64, `choreography ends at ${tl.endG}, before the song end`);
 });
 
 test('planChoreography returns nothing without patterns', () => {
