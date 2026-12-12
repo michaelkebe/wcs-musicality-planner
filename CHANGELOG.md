@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-12
+
 ### Added
 
 - **Export library** saves the whole pattern library as one JSON file (`wcs-patterns.json`). Importing it adds new patterns and updates patterns with a matching ID, so choreographies stay linked.

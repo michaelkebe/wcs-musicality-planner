@@ -1,6 +1,6 @@
 {
   "name": "wcs-musicality-planner",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "description": "Plan West Coast Swing pattern choreographies and check which hit points land on phrase changes and small 1s.",
   "license": "MIT",
   "private": true,
