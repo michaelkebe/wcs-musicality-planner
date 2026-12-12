@@ -29,7 +29,14 @@ const DEFAULT_PATTERNS = [
   { id: 'tctwnx1h', name: "Underarm Turn (Cutoff)", len: 3, hits: [3], color: '#546e7a', note: "" },
   { id: 'u4pvbt8i', name: "Back to Back", len: 6, hits: [3], color: '#7cb342', note: "" },
   { id: '88agilm8', name: "Showgirl", len: 6, hits: [3], color: '#4f8cff', note: "" },
-  { id: '34dnddc2', name: "Slingshot", len: 6, hits: [3], color: '#ff7a59', note: "" }
+  { id: '34dnddc2', name: "Slingshot", len: 6, hits: [3], color: '#ff7a59', note: "" },
+  { id: 'r7hx2k9p', name: "Roll in Roll out into Hip Catch", len: 10, hits: [5], color: '#a463f2', note: "" },
+  { id: 'w9cps4m1', name: "Whip into Closed Position then Slide", len: 8, hits: [5], color: '#c0392b', note: "" },
+  { id: 's5pt2h8u', name: "Sugar Push Throw Both Hands Up", len: 6, hits: [5], color: '#6c5ce7', note: "" },
+  { id: 'bbw4sh7o', name: "Behind the Back Whip into Shadow Position", len: 6, hits: [5], color: '#d35400', note: "" },
+  { id: 'rit3cr6c', name: "RRH Inside Turn into Carousel", len: 6, hits: [5], color: '#4f8cff', note: "" },
+  { id: 'rsg2ll5h', name: "RRH Sugar Tuck, LLH 3-&-4-&-Hit", len: 6, hits: [5], color: '#2bb673', note: "" },
+  { id: 'swh8ot3l', name: "RRH Scissor Whip into Outside Turn LLH Hit", len: 8, hits: [7], color: '#f5b700', note: "" }
 ];
 
 /* Curated default data. Fixed IDs keep exports, resets and shared files linked to the
