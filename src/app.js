@@ -5,9 +5,9 @@ const APP_VERSION = APP_VERSION_RAW.startsWith('__') ? 'dev' : APP_VERSION_RAW;
 const CHANGELOG_URL = 'https://github.com/michaelkebe/wcs-musicality-planner/blob/master/CHANGELOG.md';
 const STORAGE_KEY = 'wcs-musicality-planner:state:v1';
 
-const TARGET_LABEL = { phrase: 'Phrase change', break: 'Break', small1: 'Small 1', five: '5' };
+const TARGET_LABEL = { phrase: 'Phrase change', small1: 'Small 1', five: '5' };
 // Text on the corner ribbon of a grid cell when a potential hit point lands on that target.
-const RIBBON = { phrase: 'PC', break: 'BRK', small1: '1', five: '5' };
+const RIBBON = { phrase: 'PC', small1: '1', five: '5' };
 // Tiny legend cell that looks like a real timeline cell (marker line on top + beat label).
 const miniCell = (cls, label = '') => `<span class="msample ${cls}"><span class="mb">${label}</span></span>`;
 const ribbon = (t, extra = '') => `<span class="ribbon r-${t}${extra}">${RIBBON[t]}</span>`;
@@ -42,13 +42,13 @@ const DEFAULT_PATTERNS = [
 /* Curated default data. Fixed IDs keep exports, resets and shared files linked to the
    same patterns, songs and choreography across devices and versions. */
 const DEFAULT_SONGS = [
-  { id: 'mnvpcn2j', name: '4 phrases', bpm: 100, sections: [1, 2, 3, 4].map(() => ({ type: 'phrase', len: 32 })) },
+  { id: 'mnvpcn2j', name: '4 phrases', bpm: 100, sections: [1, 2, 3, 4].map(() => ({ len: 32 })) },
   { id: 'uu3tp81j', name: 'Devil in a Dress', bpm: 93, sections: [
-    { type: 'phrase', len: 32 }, { type: 'phrase', len: 16 }, { type: 'phrase', len: 32 },
-    { type: 'phrase', len: 16 }, { type: 'phrase', len: 14 }, { type: 'break', len: 2 },
-    { type: 'phrase', len: 16 }, { type: 'phrase', len: 32 }, { type: 'half', len: 16 },
-    { type: 'half', len: 16 }, { type: 'break', len: 2 }, { type: 'phrase', len: 16 },
-    { type: 'phrase', len: 16 }, { type: 'phrase', len: 32 }, { type: 'break', len: 2 }
+    { len: 32 }, { len: 16 }, { len: 32 },
+    { len: 16 }, { len: 14 }, { len: 2 },
+    { len: 16 }, { len: 32 }, { len: 16 },
+    { len: 16 }, { len: 2 }, { len: 16 },
+    { len: 16 }, { len: 32 }, { len: 2 }
   ] }
 ];
 const DEFAULT_CHOREOGRAPHIES = [
@@ -62,7 +62,7 @@ const DEFAULT_CHOREOGRAPHIES = [
 
 function defaultState() {
   return JSON.parse(JSON.stringify({
-    version: 3,
+    version: 4,
     patterns: DEFAULT_PATTERNS,
     settings: { showFives: false, onlyTargets: false, volume: 0, loop: true, follow: true, hitSound: false, accentFives: false },
     songs: DEFAULT_SONGS,
@@ -122,11 +122,18 @@ function safeId(v, used) {
   used.add(id);
   return id;
 }
+/* Sections used to carry a `type`. Every section is a phrase now, so old files simply
+   keep their lengths and names and the type is dropped. */
 function cleanSections(arr) {
   const out = (Array.isArray(arr) ? arr : [])
-    .filter(s => s && typeof s === 'object' && SECTION_TYPES[s.type])
-    .map(s => ({ type: s.type, len: clampInt(s.len, 1, 128, SECTION_TYPES[s.type].len) }));
-  return out.length ? out : [{ type: 'phrase', len: 32 }];
+    .filter(s => s && typeof s === 'object' && !Array.isArray(s) && Number.isFinite(safeNumber(s.len, NaN)))
+    .map(s => {
+      const sec = { len: clampInt(s.len, 1, 128, 32) };
+      const name = typeof s.name === 'string' ? s.name.trim().slice(0, 64) : '';
+      if (name) sec.name = name;
+      return sec;
+    });
+  return out.length ? out : [{ len: 32 }];
 }
 function normalize(d) {
   const ds = d.settings && typeof d.settings === 'object' && !Array.isArray(d.settings) ? d.settings : {};
@@ -198,9 +205,9 @@ function normalize(d) {
     bpm: s.bpm == null ? legacyBpm : clampBpm(s.bpm),
     sections: cleanSections(s.sections)
   }));
-  if (!d.songs.length) d.songs = [{ id: uid(), name: 'Song 1', bpm: legacyBpm, sections: [{ type: 'phrase', len: 32 }] }];
+  if (!d.songs.length) d.songs = [{ id: uid(), name: 'Song 1', bpm: legacyBpm, sections: [{ len: 32 }] }];
   if (!d.songs.some(s => s.id === d.currentSong)) d.currentSong = d.songs[0].id;
-  d.version = 3;
+  d.version = 4;
   return d;
 }
 
@@ -231,6 +238,16 @@ function focusSelector(el) {
   if (!el || el.tagName !== 'INPUT' || !el.dataset || !el.dataset.a) return null;
   return ['a', 'i', 'id', 'uid', 'v'].filter(k => el.dataset[k] !== undefined)
     .map(k => `[data-${k}="${CSS.escape(el.dataset[k])}"]`).join('');
+}
+/* The sticky sidebar must stop above the fixed transport bar. Measuring both keeps it
+   correct when the header or the transport wraps onto more rows. */
+function updateViewportMetrics() {
+  const app = document.getElementById('app'); if (!app) return;
+  const header = app.querySelector('header');
+  const transport = app.querySelector('.transport');
+  const root = document.documentElement;
+  if (header) root.style.setProperty('--header-h', header.getBoundingClientRect().height + 'px');
+  if (transport) root.style.setProperty('--transport-h', transport.getBoundingClientRect().height + 'px');
 }
 let renderedTab = null;
 function render() {
@@ -287,6 +304,7 @@ function render() {
   </div>
   ${renderTransport(tl)}`;
   renderedTab = ui.tab;
+  updateViewportMetrics();
   const side = app.querySelector('.side');
   if (keepFocus && side) { const el = side.querySelector(keepFocus); if (el) el.focus({ preventScroll: true }); }
   if (side) side.scrollTop = sideScroll;
@@ -312,7 +330,7 @@ function renderLibrary(tl, music) {
     const nf = nextFit(p, tl, music);
     return `<div class="pcard" style="--c:${p.color}">
       <div class="body" data-a="add" data-id="${esc(p.id)}">
-        <div class="name">${esc(p.name)}</div>
+        <div class="name" title="${esc(p.name)}">${esc(p.name)}</div>
         <div class="meta">${p.len}C · hits on ${p.hits.length ? p.hits.join(', ') : '—'}</div>
         ${p.note ? `<div class="note">${esc(p.note)}</div>` : ''}
         <div class="badges">${nf.map(x => `<span class="bdg ${x.t}" title="Pattern count ${x.h}">${x.h} → ${x.t === 'none' ? '–' : x.t === 'skip' ? 'skipped' : TARGET_LABEL[x.t]}</span>`).join('')}</div>
@@ -330,33 +348,30 @@ function renderLibrary(tl, music) {
 function renderSong() {
   const song = curSong();
   const total = song.sections.reduce((a, s) => a + s.len, 0);
+  const autoNames = autoSectionNames(song.sections);
   return `
   <h2>Song structure <span class="grow"></span><span class="small muted">${song.bpm} BPM · ${total} counts</span></h2>
   <div class="songname">
     <span class="name">${esc(song.name)}</span>
     <button class="sm" data-a="song-exp" title="Download this song structure as a JSON file">Export song</button>
   </div>
-  <div class="small muted" style="margin-bottom:8px">Build the song from sections. Count 1 of a phrase is a <b>phrase change</b>, count 1 of a break is a <b>break</b>, and every other 1 of an 8-count is a <b>small 1</b>. The song keeps going with 32-count phrases if your choreography runs past the end.</div>
+  <div class="small muted" style="margin-bottom:8px">Build the song from sections. Every section is a phrase: its count 1 is a <b>phrase change</b>, and every other 1 of an 8-count is a <b>small 1</b>. Name sections however you like (intro, verse, chorus, break, …). The song keeps going with 32-count phrases if your choreography runs past the end.</div>
   ${song.sections.map((s, i) => `
     <div class="srow">
-      <span class="small muted" style="width:18px">${i + 1}</span>
-      <select data-a="sec-type" data-i="${i}">${Object.entries(SECTION_TYPES).map(([k, v]) => `<option value="${k}" ${k === s.type ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
+      <span class="small muted idx">${i + 1}</span>
+      <input type="text" class="sname" maxlength="64" value="${esc(s.name || '')}" data-a="sec-name" data-i="${i}" placeholder="${esc(autoNames[i])}" title="Name this section; it is shown in the timeline and hit list">
       <input type="number" min="1" max="128" value="${s.len}" data-a="sec-len" data-i="${i}" title="Length in counts">
       <button class="sm" data-a="sec-up" data-i="${i}">↑</button>
       <button class="sm" data-a="sec-down" data-i="${i}">↓</button>
       <button class="sm danger" data-a="sec-del" data-i="${i}">✕</button>
     </div>`).join('')}
   <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px">
-    <button class="sm" data-a="sec-add" data-v="phrase">+ Phrase (32)</button>
-    <button class="sm" data-a="sec-add" data-v="half">+ Half phrase (16)</button>
-    <button class="sm" data-a="sec-add" data-v="extra8">+ Extra 8</button>
-    <button class="sm" data-a="sec-add" data-v="break">+ Break</button>
+    <button class="sm" data-a="sec-add">+ Phrase (32)</button>
   </div>
   <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:10px">
     <span class="small muted" style="align-self:center">Presets:</span>
     <button class="sm" data-a="sec-preset" data-v="4">4 phrases</button>
     <button class="sm" data-a="sec-preset" data-v="8">8 phrases</button>
-    <button class="sm" data-a="sec-preset" data-v="mix">Phrases + break</button>
   </div>
   ${ui.songRenaming ? `<div class="songname" style="margin-top:10px"><input id="songRenameInp" type="text" value="${esc(song.name)}" style="flex:1"><button class="sm primary" data-a="song-ren-ok">OK</button><button class="sm" data-a="song-ren-cancel">Cancel</button></div>` : ''}
   <hr style="border:none;border-top:1px solid var(--line);margin:14px 0">
@@ -370,11 +385,11 @@ function renderHelp() {
   <p><b>R&amp;G (Rock &amp; Go):</b> the pattern skips its last count (rock instead of anchor) and the next pattern starts on its 2. That's 2 counts shorter in total.</p>
   <p><b>Ext:</b> extends the pattern by +2, +4, +6 or +8 counts (e.g. an anchor extension).</p>
   <p><b>Start at count:</b> moves the whole choreography, e.g. to start on count 5 or in the second 8-count.</p>
-  <p><b>Grid:</b> one row is an 8-count. The colored line on top marks the music: <span class="bdg phrase">Phrase change</span> <span class="bdg small1">Small 1</span> <span class="bdg break">Break</span>. Potential hit points of a pattern are underlined with dots. When one lands on a target, the cell gets a gold ribbon in its top left corner (it flashes when the metronome plays that beat): <b>PC</b> = phrase change, <b>1</b> = small 1, <b>BRK</b> = break. Extension counts (beyond the pattern's length) have a dashed border and are marked <b>ext</b>.</p>
+  <p><b>Grid:</b> one row is an 8-count. The colored line on top marks the music: <span class="bdg phrase">Phrase change</span> <span class="bdg small1">Small 1</span>. Potential hit points of a pattern are underlined with dots. When one lands on a target, the cell gets a gold ribbon in its top left corner (it flashes when the metronome plays that beat): <b>PC</b> = phrase change, <b>1</b> = small 1. Extension counts (beyond the pattern's length) have a dashed border and are marked <b>ext</b>.</p>
   <p><b>Count-in</b> (button next to Play, or key <b>C</b>): works like Tap and Play together. Tap it on the beat like a dance teacher counting in: <b>5, 6, 7, 8, 1</b>. Each tap sounds a wood block; the taps set the tempo, and on the <b>1</b> playback starts right away at that tempo. It always leads into a 1: if the start point (e.g. a selected pattern) isn't on a 1, playback starts at the 1 of that 8-count, which is outlined while you count. A pause of more than 2 s starts over, <b>Esc</b> cancels.</p>
   <p><b>Jump while playing:</b> while the metronome runs, click any beat in the song and playback continues from that beat right away.</p>
   <p><b>Down / up beats:</b> odd beats (1, 3, 5, 7) are down beats, even beats (2, 4, 6, 8) are up beats. Up beats are shaded very lightly in the grid, and while playing you see "down" or "up" next to the count.</p>
-  <p><b>Metronome</b> (bar at the bottom): <b>Space</b> starts and stops it. Every <b>1</b> has a higher pitch, and phrase changes and breaks are highest. The current count is highlighted in the grid. Playback always covers the whole song, and the tempo belongs to the song: switching song structures switches the BPM. If a pattern is selected, playback starts at that pattern. <b>Tap</b> sets the current song's tempo from your taps.</p>
+  <p><b>Metronome</b> (bar at the bottom): <b>Space</b> starts and stops it. Every <b>1</b> has a higher pitch, and phrase changes are highest. The current count is highlighted in the grid. Playback always covers the whole song, and the tempo belongs to the song: switching song structures switches the BPM. If a pattern is selected, playback starts at that pattern. <b>Tap</b> sets the current song's tempo from your taps.</p>
   <p><b>Saving:</b> ${storage ? 'your work is saved automatically in this browser.' : 'this browser does not allow local storage, so changes are lost on reload.'} The <b>Song</b> and <b>Choreography</b> menus at the top hold several named songs and choreographies. <b>Export all</b> writes one JSON file with everything; <b>Export library</b> saves all patterns, the ⤓ button on a pattern card, <b>Export song</b> and <b>Export choreography</b> save just that item. <b>Import</b> accepts any of these files, and a choreography file brings the patterns it uses.</p>
   </div>`;
 }
@@ -422,7 +437,7 @@ function renderChoreography(choreo, tl, music) {
       <div class="stat"><div class="k">Total counts</div><div class="v">${tl.endG - (choreo.start - 1)} <small>from count ${choreo.start}</small></div></div>
       <div class="stat"><div class="k">Next pattern starts at</div><div class="v">count ${tl.endG + 1}${tl.prevRG ? ' <small>(on its 2, R&G)</small>' : ''}<br><small>${posText(end)}</small></div></div>
       <div class="stat"><div class="k">Counts to next phrase change</div><div class="v">${toPhrase === 0 ? '0 <small>✓ on the phrase</small>' : toPhrase} <small>${toOne === 0 ? '· on a 1' : '· ' + toOne + ' to next 1'}</small></div></div>
-      <div class="stat"><div class="k">Hits</div><div class="v"><span class="bdg phrase">${cnt('phrase')} PC</span> <span class="bdg small1">${cnt('small1')} small 1</span>${curSong().sections.some(s => s.type === 'break') ? ` <span class="bdg break">${cnt('break')} break</span>` : ''}${state.settings.showFives ? ` <span class="bdg five">${cnt('five')} 5s</span>` : ''}</div></div>
+      <div class="stat"><div class="k">Hits</div><div class="v"><span class="bdg phrase">${cnt('phrase')} PC</span> <span class="bdg small1">${cnt('small1')} small 1</span>${state.settings.showFives ? ` <span class="bdg five">${cnt('five')} 5s</span>` : ''}</div></div>
     </div>
   </div>`;
 }
@@ -433,13 +448,11 @@ function renderGrid(tl, music) {
   const sf = state.settings.showFives;
   const totalCounts = songLen();
   const end = displayEnd(music, tl.endG, totalCounts);
-  const hasBreak = curSong().sections.some(s => s.type === 'break');
   let html = `<h2>Timeline</h2>
   <div class="legend">
     <span class="lg-h">Music:</span>
     <span>${miniCell('m-phrase', 'PC')}Phrase change</span>
     <span>${miniCell('m-small1', '1')}Small 1</span>
-    ${hasBreak ? `<span>${miniCell('m-break', 'BRK')}Break</span>` : ''}
     ${sf ? `<span>${miniCell('m-five', '5')}5</span>` : ''}
     <span>${miniCell('up', '2')}Up beat (even); odd beats are down beats</span>
   </div>
@@ -449,7 +462,6 @@ function renderGrid(tl, music) {
     <span><span class="msample ext"><span class="pc">7</span><span class="xtag">ext</span></span>Extension count (beyond the pattern's length)</span>
     <span class="lg-rib"><span class="rsample">${ribbon('phrase')}</span>Hit on phrase change</span>
     <span class="lg-rib"><span class="rsample">${ribbon('small1')}</span>Hit on small 1</span>
-    ${hasBreak ? `<span class="lg-rib"><span class="rsample">${ribbon('break')}</span>Hit on break</span>` : ''}
     ${sf ? `<span class="lg-rib"><span class="rsample">${ribbon('five')}</span>Hit on 5</span>` : ''}
   </div>`;
   music.sections.forEach(sec => {
@@ -466,7 +478,7 @@ function renderGrid(tl, music) {
         if (m.virtual) cls.push('virtual');
         const feel = beatFeel(m); cls.push(feel);
         if (mt) cls.push('m-' + mt);
-        const mbl = m.target === 'phrase' ? 'PC' : m.target === 'break' ? 'BRK' : m.beat;
+        const mbl = m.target === 'phrase' ? 'PC' : m.beat;
         inner += `<span class="mb">${mbl}</span>`;
         let title = `Count ${g + 1} · ${m.name} · 8-ct ${m.eight} · beat ${m.beat} (${feel})${mt ? ' · ' + TARGET_LABEL[mt] : ''}`;
         if (cm) {
@@ -524,7 +536,6 @@ function renderHits(tl, music) {
    when each scheduled click is actually heard. */
 const CLICK = {
   phrase: { freq: 1760, gain: 1.0, dur: 0.07 },  // A6: phrase change
-  break:  { freq: 1760, gain: 1.0, dur: 0.07 },  // A6: break
   small1: { freq: 1319, gain: 0.85, dur: 0.06 }, // E6: small 1
   five:   { freq: 1047, gain: 0.6, dur: 0.045 }, // C6: 5 (optional)
   beat:   { freq: 880,  gain: 0.45, dur: 0.04 }  // A5: other beats
@@ -804,7 +815,7 @@ function applyNow(scroll) {
   const c = pl ? pl.counts.find(x => x.g === g).c : null;
   if (pl) { const chip = document.querySelector(`.chip[data-uid="${pl.uid}"]`); if (chip) chip.classList.add('playing'); }
   if (pos && m) {
-    const t = m.target === 'phrase' ? '<span class="bdg phrase">Phrase change</span>' : m.target === 'break' ? '<span class="bdg break">Break</span>' : m.target === 'small1' ? '<span class="bdg small1">Small 1</span>' : '';
+    const t = m.target === 'phrase' ? '<span class="bdg phrase">Phrase change</span>' : m.target === 'small1' ? '<span class="bdg small1">Small 1</span>' : '';
     const hit = pl && pl.p.hits.includes(c);
     pos.innerHTML = `<b>Count ${g + 1}</b> · ${esc(m.name)} · 8-ct ${m.eight} · <b class="mbeat">${m.beat}</b> <span class="feel ${beatFeel(m)}">${beatFeel(m)}</span> ${t}${pl ? ` · <span class="dot" style="--c:${pl.p.color}"></span>${esc(pl.p.name)} <b>${c}</b>${hit ? ' ★' : ''}` : ''}`;
   }
@@ -878,7 +889,7 @@ function renderEditor() {
     <div class="f"><label>Potential Hit Points: the counts of the pattern that can hit a 1 in the music</label>
       <div class="hitpick">${hitPicker(e)}</div></div>
     <div class="f"><label>Color</label><div class="colors">${PALETTE.map(c => `<button style="--c:${c}" class="${e.color === c ? 'on' : ''}" data-a="e-col" data-v="${c}"></button>`).join('')}</div></div>
-    <div class="f"><label>Note (optional)</label><input type="text" id="pNote" value="${esc(e.note)}" placeholder="e.g. great for breaks"></div>
+    <div class="f"><label>Note (optional)</label><input type="text" id="pNote" value="${esc(e.note)}" placeholder="e.g. great for phrase changes"></div>
     <div class="mfoot">
       ${e.id ? `<button class="danger" data-a="e-del">${e.delArm ? 'Click again: delete everywhere' : 'Delete'}</button>` : ''}
       <span class="grow"></span>
@@ -923,12 +934,12 @@ const FILE_APP = 'wcs-musicality-planner';
 function slug(s) {
   return String(s || 'item').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'item';
 }
-function patternBundle(p) { return { app: FILE_APP, kind: 'pattern', version: 3, pattern: p }; }
-function patternLibraryBundle() { return { app: FILE_APP, kind: 'patterns', version: 3, patterns: state.patterns }; }
-function songBundle(s) { return { app: FILE_APP, kind: 'song', version: 3, song: s }; }
+function patternBundle(p) { return { app: FILE_APP, kind: 'pattern', version: 4, pattern: p }; }
+function patternLibraryBundle() { return { app: FILE_APP, kind: 'patterns', version: 4, patterns: state.patterns }; }
+function songBundle(s) { return { app: FILE_APP, kind: 'song', version: 4, song: s }; }
 function choreographyBundle(choreo) {
   const used = [...new Set(choreo.items.map(it => it.pid))];
-  return { app: FILE_APP, kind: 'choreography', version: 3, choreography: choreo, patterns: used.map(pid => state.patterns.find(p => p.id === pid)).filter(Boolean) };
+  return { app: FILE_APP, kind: 'choreography', version: 4, choreography: choreo, patterns: used.map(pid => state.patterns.find(p => p.id === pid)).filter(Boolean) };
 }
 /* Every export uses the same preview modal: download or copy the JSON, whichever works. */
 function exportPayload(title, filename, obj, full) {
@@ -969,7 +980,7 @@ function importKind(d) {
 }
 // Wrap a single item in a state-shaped shell so the same normalize() validates it.
 function normalizeOne(kind, d) {
-  const base = { version: 3, settings: {}, patterns: [], choreographies: [], songs: [] };
+  const base = { version: 4, settings: {}, patterns: [], choreographies: [], songs: [] };
   if (kind === 'pattern') base.patterns = [d.pattern];
   if (kind === 'patterns') base.patterns = Array.isArray(d.patterns) ? d.patterns : [];
   if (kind === 'choreography') { base.patterns = Array.isArray(d.patterns) ? d.patterns : []; base.choreographies = [d.choreography || d.sequence]; }
@@ -1095,18 +1106,17 @@ document.addEventListener('click', ev => {
       if (state.choreographies.length <= 1) { choreo.items = []; choreo.name = 'Choreography 1'; }
       else { state.choreographies = state.choreographies.filter(x => x.id !== choreo.id); state.currentChoreo = state.choreographies[0].id; }
       ui.sel = null; changed(); break;
-    case 'sec-add': curSong().sections.push({ type: el.dataset.v, len: SECTION_TYPES[el.dataset.v].len }); changed(); break;
+    case 'sec-add': curSong().sections.push({ len: 32 }); changed(); break;
     case 'sec-del': { const secs = curSong().sections; if (secs.length > 1) { secs.splice(+el.dataset.i, 1); changed(); } break; }
     case 'sec-up': case 'sec-down': {
       const i = +el.dataset.i, j = a === 'sec-up' ? i - 1 : i + 1;
       const secs = curSong().sections;
       if (j < 0 || j >= secs.length) break; [secs[i], secs[j]] = [secs[j], secs[i]]; changed(); break; }
     case 'sec-preset': {
-      const v = el.dataset.v; const ph = () => ({ type: 'phrase', len: 32 });
-      curSong().sections = v === '4' ? [ph(), ph(), ph(), ph()] : v === '8' ? Array.from({ length: 8 }, ph)
-        : [ph(), ph(), { type: 'extra8', len: 8 }, ph(), { type: 'break', len: 8 }, ph(), ph()];
+      const v = el.dataset.v; const ph = () => ({ len: 32 });
+      curSong().sections = v === '4' ? [ph(), ph(), ph(), ph()] : Array.from({ length: 8 }, ph);
       changed(); break; }
-    case 'song-new': { const song = { id: uid(), name: 'Song ' + (state.songs.length + 1), bpm: curSong().bpm, sections: [1, 2, 3, 4].map(() => ({ type: 'phrase', len: 32 })) }; state.songs.push(song); state.currentSong = song.id; ui.songRenaming = false; changed(); break; }
+    case 'song-new': { const song = { id: uid(), name: 'Song ' + (state.songs.length + 1), bpm: curSong().bpm, sections: [1, 2, 3, 4].map(() => ({ len: 32 })) }; state.songs.push(song); state.currentSong = song.id; ui.songRenaming = false; changed(); break; }
     case 'song-dup': {
       const song = JSON.parse(JSON.stringify(curSong()));
       song.id = uid(); song.name = curSong().name + ' (copy)';
@@ -1117,7 +1127,7 @@ document.addEventListener('click', ev => {
     case 'song-del':
       if (!ui.delSongArm) { ui.delSongArm = true; render(); break; }
       ui.delSongArm = false;
-      if (state.songs.length <= 1) { const song = curSong(); song.name = 'Song 1'; song.sections = [{ type: 'phrase', len: 32 }]; }
+      if (state.songs.length <= 1) { const song = curSong(); song.name = 'Song 1'; song.sections = [{ len: 32 }]; }
       else { state.songs = state.songs.filter(x => x.id !== state.currentSong); state.currentSong = state.songs[0].id; }
       ui.songRenaming = false; changed(); break;
     case 'song-exp': exportPayload('Export song structure', `wcs-song-${slug(curSong().name)}.json`, songBundle(curSong())); break;
@@ -1168,8 +1178,13 @@ document.addEventListener('change', ev => {
   if (el.id === 'choreoSel') { state.currentChoreo = el.value; ui.sel = null; ui.choreoRenaming = false; ui.choreoClearArm = false; ui.fillArm = false; changed(); return; }
   const a = el.dataset.a; if (!a) return;
   if (a === 'choreo-start') { curChoreo().start = Math.max(1, Math.min(512, +el.value || 1)); changed(); }
-  else if (a === 'sec-type') { const s = curSong().sections[+el.dataset.i]; s.type = el.value; s.len = SECTION_TYPES[el.value].len; changed(); }
   else if (a === 'sec-len') { curSong().sections[+el.dataset.i].len = Math.max(1, Math.min(128, +el.value || 8)); changed(); }
+  else if (a === 'sec-name') {
+    const s = curSong().sections[+el.dataset.i]; if (!s) return;
+    const name = el.value.trim().slice(0, 64);
+    if (name) s.name = name; else delete s.name;
+    changed();
+  }
   else if (a === 'set-fives') { state.settings.showFives = el.checked; changed(); }
   else if (a === 'set-only') { state.settings.onlyTargets = el.checked; changed(); }
   else if (a === 'm-bpm') { setBpm(el.value); }
@@ -1238,6 +1253,7 @@ function bindDnD() {
     });
   }
 }
+window.addEventListener('resize', updateViewportMetrics);
 window.addEventListener('beforeunload', e => { if (ui.dirty && !storage) { e.preventDefault(); e.returnValue = ''; } });
 
 render();

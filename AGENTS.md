@@ -6,7 +6,7 @@ Guide for AI coding agents (and humans) working on this repo. Read this before c
 
 **WCS Musicality Planner**: a static, single-page web app for West Coast Swing dancers. Users build
 choreographies of 6-count / 8-count patterns and see which **hit points** (pattern counts such as "the 5 of a whip")
-land on **phrase changes**, **small 1s** (the 1 of an 8-count inside a phrase) and **breaks** in the music.
+land on **phrase changes** and **small 1s** (the 1 of an 8-count inside a phrase).
 
 - Plain HTML/CSS/vanilla JS. **No framework, no bundler, no npm dependencies.** Keep it that way unless the
   maintainer explicitly asks otherwise.
@@ -46,10 +46,13 @@ CHANGELOG.md       Release notes (Keep a Changelog). New entries go under "Unrel
 
 - **Song count `g`**: 0-based index on the music timeline. Shown to users as `g + 1`.
 - **8-count**: 8 consecutive counts. **Phrase** = 32 counts (four 8-counts).
+- **Sections** are plain phrases: `{ len, name? }`. Every section starts on a phrase change; what a section
+  represents musically (intro, verse, chorus, break, …) is only its free-text `name`. Sections without a
+  name are labelled `Phrase 1`, `Phrase 2`, … by `autoSectionNames`. Older files still have a `type` field;
+  `cleanSections` drops it and keeps the length and name.
 - **Targets** (`buildMusic` in `logic.js`), per count:
-  - count 1 of a `phrase` / `half` section → `'phrase'` (phrase change)
-  - count 1 of a `break` section → `'break'`
-  - count 1 of an `extra8` section, or any other beat 1 → `'small1'`
+  - count 1 of any section → `'phrase'` (phrase change)
+  - any other beat 1 → `'small1'`
   - beat 5 → `'five'` (only counts as a target when `settings.showFives` is on, see `targetOf`)
 - If the choreography runs past the song, `buildMusic` appends **virtual** 32-count phrases (`virtual: true`).
 - **Down / up beats**: odd beats of an 8-count are down beats, even beats are up beats (`beatFeel`, based on
@@ -69,7 +72,8 @@ CHANGELOG.md       Release notes (Keep a Changelog). New entries go under "Unrel
 ### `logic.js` API
 
 ```js
-buildMusic(song, minLen)        -> { counts: [{ g, si, name, type, inSec, eight, beat, target, virtual }], sections: [...] }
+buildMusic(song, minLen)        -> { counts: [{ g, si, name, inSec, eight, beat, target, virtual }], sections: [...] }
+autoSectionNames(sections)      -> ['Phrase 1', 'Phrase 2', ...]  (app placeholders; custom names win)
 computeTimeline(choreo, patMap)  -> { placements: [{ idx, uid, p, item, first, last, counts:[{g,c}], hits:[{c,g,skipped?}], start, end }], endG, prevRG }
 planChoreography(patterns, sections, start) -> { items: [{ pid, rg, ext }], phrasesHit, phrasesTotal, small1sHit, small1sTotal }
                                 (DP over timeline position + previous R&G, pattern length and R&G/extension
@@ -77,9 +81,9 @@ planChoreography(patterns, sections, start) -> { items: [{ pid, rg, ext }], phra
                                  and 2-4 mostly-short extensions at random places in the song and balances
                                  small 1s against repeated pattern lengths and choreography length;
                                  ties are random)
-targetOf(countEntry, showFives) -> 'phrase' | 'break' | 'small1' | 'five' | null
+targetOf(countEntry, showFives) -> 'phrase' | 'small1' | 'five' | null
 beatFeel(countEntry)            -> 'down' (odd beats 1,3,5,7) | 'up' (even beats 2,4,6,8)
-clickKind(countEntry, accentFives) -> 'phrase' | 'break' | 'small1' | 'five' | 'beat'   (metronome sound)
+clickKind(countEntry, accentFives) -> 'phrase' | 'small1' | 'five' | 'beat'   (metronome sound)
 displayEnd(music, choreoEndG, songLen) -> exclusive end of the timeline as drawn in the grid
                                 (renderGrid calls it; don't re-implement the virtual-section test in app.js)
 playRange(mode, music, tl, choreo, songLen, fromG?) -> { start, end, first }   mode: 'song' | 'choreo'
@@ -88,7 +92,6 @@ COUNT_IN_TAPS                   -> [5, 6, 7, 8, 1]   (+ COUNT_IN_TIMEOUT_MS 2000
 countInBpm(times)               -> BPM from tap timestamps (ms), (last - first) / (n - 1); not clamped
 countInTarget(music, g)         -> the 1 of the 8-count containing g (where play starts after a count-in)
 seekTarget(range, g)            -> g or null (where a click on a beat may jump during playback)
-SECTION_TYPES                   -> { phrase, half, extra8, break }
 ```
 
 `logic.js` is loaded with a plain `<script>` tag (functions become globals) **and** `require`d by the tests via
@@ -103,6 +106,10 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
   call **`changed()`**. It marks dirty, persists to localStorage and re-renders. Use `render()` alone for
   ui-only changes. `render()` carries over the sidebar's scroll position and the focus of a focused
   `<input data-a>` (so spinner/arrow steppers keep working); a tab switch starts at the top.
+  `updateViewportMetrics()` sets `--header-h` / `--transport-h` (fractional measured heights) after each render
+  and on resize; the sticky sidebar's max height and the body's bottom padding use them, together with
+  `--layout-pad`, `--body-gap` and `--side-bottom-gap`, so the fixed transport never covers the sidebar and it
+  ends flush with the main panels.
 - **Event delegation**: one `click` and one `change` listener on `document`. Interactive elements carry
   `data-a="<action>"` (plus `data-id`, `data-uid`, `data-i`, `data-v`). To add a feature, add markup with a new
   `data-a` and a `case` in the `switch`. Don't attach listeners inside render functions, except for drag & drop
@@ -110,13 +117,13 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
 - **Always escape user text** with `esc()` when interpolating into HTML (names, notes, choreography names).
 - **Grid cell classes for hit points**: `hit` on every potential hit point (always dotted underline, maintainer's
   choice; don't make it depend on whether it lands on a target), plus `hit-<target>` when it lands on a target.
-  A hit is shown **only by a shiny gold corner ribbon** (top left, `.ribbon`, text from `RIBBON`: PC / 1 / BRK / 5).
+  A hit is shown **only by a shiny gold corner ribbon** (top left, `.ribbon`, text from `RIBBON`: PC / 1 / 5).
   While playing, the current cell's ribbon gets a short "winner" animation (pop, shine sweep, gold glow), which is
   CSS-only and keyed on `body.metro-playing .cell.now`. It must stay play-only and respect `prefers-reduced-motion`.
   Legend samples are tiny fake cells (`miniCell()` → `.msample`, `.rsample`) that mimic the real grid, not color swatches.
   Don't recolor the cell for hits (maintainer's choice). Extension counts get `ext` on the cell: a dashed
   colored border and a small `ext` label, with a matching legend entry. The legend has two rows: *Music* (target markers) and
-  *Pattern* (dotted underline, ribbon and extension samples); Break entries only show when the song has a break. UI wording: "Potential Hit Points" (pattern editor) and "Potential Hit Points of Pattern"
+  *Pattern* (dotted underline, ribbon and extension samples). UI wording: "Potential Hit Points" (pattern editor) and "Potential Hit Points of Pattern"
   (timeline legend).
 - **Destructive actions** use a two-click "arm" pattern (`ui.delChoreoArm`, `ui.resetArm`, `ui.choreoClearArm`, `ui.fillArm`, `edit.delArm`),
   not `confirm()`. The first click arms (label becomes "Click again to …"), any other click disarms.
@@ -160,9 +167,9 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
 
 ```js
 {
-  version: 3,
+  version: 4,
   patterns:  [{ id, name, len, hits: [3, 5], color: '#rrggbb', note }],
-  songs:     [{ id, name, bpm, sections: [{ type: 'phrase' | 'half' | 'extra8' | 'break', len }] }],
+  songs:     [{ id, name, bpm, sections: [{ len, name? }] }],
   choreographies: [{ id, name, start, items: [{ uid, pid, rg, ext }] }],   // pid -> patterns[].id
   currentChoreo: '<choreography id>',
   currentSong: '<song id>',
@@ -174,6 +181,8 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
 - New fields must be optional, with defaults applied in `normalize()`.
 - `validState()` must keep accepting old files. A v1 file has one flat `song: [...]` array; `normalize()`
   turns it into `songs: [{ name: 'Song 1', sections }]` and deletes `song`.
+- Songs from older versions have section `type` fields. `cleanSections()` drops the type and keeps the length
+  and optional name, so old break/half sections become ordinary phrases without losing their counts.
 - v1/v2 files use `sequences` / `current`; `normalize()` migrates them to `choreographies` / `currentChoreo`
   and deletes the old keys. Old single-item files with `kind: 'sequence'` and a `sequence` object still import.
 - The tempo belongs to the song (`songs[].bpm`, 40–220). Older files have one global `settings.bpm`; a song
@@ -189,10 +198,10 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
 Besides the everything file (`wcs-musicality.json`), each item can be saved on its own:
 
 ```js
-{ app: 'wcs-musicality-planner', kind: 'pattern',  version: 3, pattern: { ... } }
-{ app: 'wcs-musicality-planner', kind: 'patterns', version: 3, patterns: [ ... ] }
-{ app: 'wcs-musicality-planner', kind: 'song',     version: 3, song: { ... } }
-{ app: 'wcs-musicality-planner', kind: 'choreography', version: 3, choreography: { ... },
+{ app: 'wcs-musicality-planner', kind: 'pattern',  version: 4, pattern: { ... } }
+{ app: 'wcs-musicality-planner', kind: 'patterns', version: 4, patterns: [ ... ] }
+{ app: 'wcs-musicality-planner', kind: 'song',     version: 4, song: { ... } }
+{ app: 'wcs-musicality-planner', kind: 'choreography', version: 4, choreography: { ... },
   patterns: [ ...patterns used by the choreography... ] }
 ```
 
@@ -262,7 +271,7 @@ Don't bump `version`, commit release metadata or create tags unless the maintain
 ## Conventions & guardrails
 
 - UI text is **English**. Use dance terms consistently: *pattern*, *hit point*, *phrase change*, *small 1*,
-  *break*, *Rock & Go (R&G)*, *extension (Ext)*, *8-count*, *anchor*.
+  *Rock & Go (R&G)*, *extension (Ext)*, *8-count*, *anchor*.
 - Keep the app accessible on phones (layout collapses at 900px). Test narrow widths when changing layout.
 - No tracking, analytics or network calls.
 - Small focused commits with clear messages. Update `README.md` (user-facing) and this file (architecture,

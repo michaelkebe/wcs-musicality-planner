@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildMusic, computeTimeline, planChoreography, targetOf } = require('../src/logic.js');
+const { buildMusic, computeTimeline, planChoreography, targetOf, autoSectionNames } = require('../src/logic.js');
 
 const PM = {
   six:   { len: 6, hits: [3] },
@@ -57,7 +57,7 @@ test('Start offset shifts the whole choreography', () => {
 
 test('planChoreography fills the song and puts a hit on every phrase change', () => {
   const pats = Object.entries(PM).map(([id, p]) => Object.assign({ id }, p));
-  const song = [1, 2, 3, 4].map(() => ({ type: 'phrase', len: 32 }));
+  const song = [1, 2, 3, 4].map(() => ({ len: 32 }));
   const plan = planChoreography(pats, song, 1);
   // The phrase change at the start counts as hit; the other three need a pattern hit.
   assert.equal(plan.phrasesTotal, 3);
@@ -73,7 +73,7 @@ test('planChoreography fills the song and puts a hit on every phrase change', ()
 });
 
 test('planChoreography can hit every phrase change of a simple pattern library', () => {
-  const plan = planChoreography([{ id: 'p8', len: 8, hits: [1] }], [{ type: 'phrase', len: 32 }, { type: 'phrase', len: 32 }], 1);
+  const plan = planChoreography([{ id: 'p8', len: 8, hits: [1] }], [{ len: 32 }, { len: 32 }], 1);
   assert.equal(plan.phrasesHit, plan.phrasesTotal);
   assert.equal(plan.phrasesTotal, 1);
   assert.ok(plan.small1sHit >= 0 && plan.small1sHit <= plan.small1sTotal);
@@ -88,7 +88,7 @@ test('planChoreography can hit every phrase change of a simple pattern library',
 });
 
 test('planChoreography returns nothing without patterns', () => {
-  const plan = planChoreography([], [{ type: 'phrase', len: 32 }], 1);
+  const plan = planChoreography([], [{ len: 32 }], 1);
   assert.deepEqual(plan, { items: [], phrasesHit: 0, phrasesTotal: 0, small1sHit: 0, small1sTotal: 0 });
 });
 
@@ -100,19 +100,33 @@ test('hit points map to song counts; a hit on the skipped 1 is flagged', () => {
   assert.deepEqual(tl.placements[1].hits[1], { c: 5, g: 8 }); // b starts at g=5 on its 2
 });
 
-test('music targets: phrase changes, small 1s, breaks, 5s', () => {
-  const m = buildMusic([{ type: 'phrase', len: 32 }, { type: 'break', len: 8 }, { type: 'phrase', len: 32 }], 0);
+test('music targets: phrase changes, small 1s, 5s', () => {
+  const m = buildMusic([{ len: 32 }, { len: 8 }, { len: 32 }], 0);
   const t = m.counts.filter(c => c.target && c.target !== 'five').map(c => [c.g + 1, c.target]);
   assert.deepEqual(t.slice(0, 9), [
     [1, 'phrase'], [9, 'small1'], [17, 'small1'], [25, 'small1'],
-    [33, 'break'], [41, 'phrase'], [49, 'small1'], [57, 'small1'], [65, 'small1']
+    [33, 'phrase'], [41, 'phrase'], [49, 'small1'], [57, 'small1'], [65, 'small1']
   ]);
   assert.equal(targetOf(m.counts[4], false), null);
   assert.equal(targetOf(m.counts[4], true), 'five');
 });
 
+test('sections are numbered automatically and custom names win', () => {
+  const song = [{ len: 8 }, { len: 8, name: 'Verse' }, { len: 8 }, { len: 8, name: 'Outro' }];
+  assert.deepEqual(autoSectionNames(song), ['Phrase 1', 'Phrase 2', 'Phrase 3', 'Phrase 4']);
+  const m = buildMusic(song, 0);
+  assert.deepEqual(m.sections.map(s => s.name), ['Phrase 1', 'Verse', 'Phrase 3', 'Outro']);
+  assert.deepEqual(m.sections.map(s => m.counts[s.start].target), ['phrase', 'phrase', 'phrase', 'phrase']);
+});
+
+test('a section named Break is still a phrase change', () => {
+  const m = buildMusic([{ len: 8, name: 'Break' }], 0);
+  assert.equal(m.sections[0].name, 'Break');
+  assert.equal(m.counts[0].target, 'phrase');
+});
+
 test('song is extended with virtual phrases when the choreography runs long', () => {
-  const m = buildMusic([{ type: 'phrase', len: 32 }], 100);
+  const m = buildMusic([{ len: 32 }], 100);
   assert.ok(m.counts.length >= 108);
   assert.equal(m.counts[64].target, 'phrase');
   assert.equal(m.counts[64].virtual, true);
@@ -122,7 +136,7 @@ test('whip hits the phrase change with its 5 after 6-6-6-6 offset by 4', () => {
   // 6C x4 = 24 counts, then a whip starting at count 29 puts its 5 on count 33 (phrase 2).
   const items = [item('six'), item('six'), item('six'), item('six'), item('six', false, -2), item('eight')];
   const tl = computeTimeline({ start: 1, items }, PM);
-  const m = buildMusic([{ type: 'phrase', len: 32 }, { type: 'phrase', len: 32 }], tl.endG);
+  const m = buildMusic([{ len: 32 }, { len: 32 }], tl.endG);
   const whip = tl.placements[5];
   const five = whip.hits.find(h => h.c === 5);
   assert.equal(m.counts[five.g].target, 'phrase');
@@ -136,7 +150,7 @@ test('Rock & Go: whip on the phrase hits two small 1s and the phrase change', ()
   };
   const items = [item('sugarPush', true), item('lsp'), item('sugarTuck'), item('insideTurn'), item('freeSpin'), item('whip')];
   const tl = computeTimeline({ start: 1, items }, pm);
-  const m = buildMusic([{ type: 'phrase', len: 32 }, { type: 'phrase', len: 32 }], tl.endG);
+  const m = buildMusic([{ len: 32 }, { len: 32 }], tl.endG);
   const hits = tl.placements.flatMap(p => p.hits.filter(h => h.g != null)
     .map(h => [h.g + 1, targetOf(m.counts[h.g], false)])).filter(([, t]) => t);
   assert.deepEqual(hits, [[9, 'small1'], [25, 'small1'], [33, 'phrase']]);
@@ -161,17 +175,17 @@ test('tapped count-in: 5, 6, 7, 8, 1 sets the tempo from the taps', () => {
 });
 
 test('count-in always leads into the 1 of the 8-count', () => {
-  const m = buildMusic([{ type: 'phrase', len: 32 }, { type: 'break', len: 8 }, { type: 'phrase', len: 32 }], 0);
+  const m = buildMusic([{ len: 32 }, { len: 8 }, { len: 32 }], 0);
   assert.equal(countInTarget(m, 0), 0);    // phrase change stays
   assert.equal(countInTarget(m, 8), 8);    // small 1 stays
   assert.equal(countInTarget(m, 12), 8);   // beat 5 -> back to its 1
   assert.equal(countInTarget(m, 31), 24);  // count 32 -> 1 of the last 8-count
-  assert.equal(countInTarget(m, 35), 32);  // inside the break -> break's 1
+  assert.equal(countInTarget(m, 35), 32);  // inside the short section -> its 1
   assert.equal(countInTarget(m, 999), 999); // unknown counts are left alone
 });
 
 test('seek target: any drawn beat up to the end of the range', () => {
-  const song = [{ type: 'phrase', len: 32 }, { type: 'phrase', len: 32 }];
+  const song = [{ len: 32 }, { len: 32 }];
   const choreo = { start: 9, items: [item('six'), item('eight')] }; // counts 9-22 -> g 8..21
   const tl = computeTimeline(choreo, PM);
   const m = buildMusic(song, tl.endG);
@@ -188,22 +202,22 @@ test('seek target: any drawn beat up to the end of the range', () => {
 });
 
 test('odd beats are down beats, even beats are up beats', () => {
-  const m = buildMusic([{ type: 'phrase', len: 32 }], 0);
+  const m = buildMusic([{ len: 32 }], 0);
   assert.deepEqual(m.counts.slice(0, 8).map(beatFeel), ['down', 'up', 'down', 'up', 'down', 'up', 'down', 'up']);
   assert.equal(beatFeel(m.counts[8]), 'down'); // small 1
   assert.equal(beatFeel(m.counts[31]), 'up');  // count 32
 });
 
 test('metronome click kinds: every 1 is accented, 5s only on request', () => {
-  const m = buildMusic([{ type: 'phrase', len: 32 }, { type: 'break', len: 8 }], 0);
+  const m = buildMusic([{ len: 32 }, { len: 8 }], 0);
   const kinds = [0, 1, 4, 8, 16, 32].map(g => clickKind(m.counts[g], false));
-  assert.deepEqual(kinds, ['phrase', 'beat', 'beat', 'small1', 'small1', 'break']);
+  assert.deepEqual(kinds, ['phrase', 'beat', 'beat', 'small1', 'small1', 'phrase']);
   assert.equal(clickKind(m.counts[4], true), 'five');
   assert.equal(clickKind(undefined, false), 'beat');
 });
 
 test('play range: song mode covers the drawn timeline, choreography mode the choreography', () => {
-  const song = [{ type: 'phrase', len: 32 }, { type: 'phrase', len: 32 }];
+  const song = [{ len: 32 }, { len: 32 }];
   const choreo = { start: 5, items: [item('six'), item('eight')] };
   const tl = computeTimeline(choreo, PM);
   const m = buildMusic(song, tl.endG);
@@ -215,7 +229,7 @@ test('play range: song mode covers the drawn timeline, choreography mode the cho
 });
 
 test('a choreography ending exactly on a section boundary adds no virtual phrase', () => {
-  const song = [{ type: 'phrase', len: 32 }, { type: 'phrase', len: 32 }];
+  const song = [{ len: 32 }, { len: 32 }];
   const choreo = { start: 1, items: repeat([['eight']], 8) }; // 64 counts: exactly the song
   const tl = computeTimeline(choreo, PM);
   const m = buildMusic(song, tl.endG);
@@ -225,7 +239,7 @@ test('a choreography ending exactly on a section boundary adds no virtual phrase
 });
 
 test('a virtual phrase is still drawn while the choreography runs past the song', () => {
-  const song = [{ type: 'phrase', len: 32 }, { type: 'phrase', len: 32 }];
+  const song = [{ len: 32 }, { len: 32 }];
   const mid = { start: 1, items: repeat([['eight']], 8).concat([item('six')]) }; // 70 counts
   const tl = computeTimeline(mid, PM);
   assert.equal(displayEnd(buildMusic(song, tl.endG), tl.endG, 64), 96); // mid-phrase -> keep it
@@ -236,7 +250,7 @@ test('a virtual phrase is still drawn while the choreography runs past the song'
 });
 
 test('play range extends past the song when the choreography is longer', () => {
-  const song = [{ type: 'phrase', len: 32 }];
+  const song = [{ len: 32 }];
   const choreo = { start: 1, items: repeat([['eight']], 5) }; // 40 counts
   const tl = computeTimeline(choreo, PM);
   const m = buildMusic(song, tl.endG);

@@ -1,32 +1,34 @@
 /* Pure timing logic: shared by the browser app and the Node tests. */
 'use strict';
 
-const SECTION_TYPES = {
-  phrase: { label: 'Phrase', len: 32, phrase: true },
-  half:   { label: 'Half phrase', len: 16, phrase: true },
-  extra8: { label: 'Extra 8', len: 8, phrase: false },
-  break:  { label: 'Break', len: 8, phrase: false }
-};
+/* Every song section is a phrase: a number of counts whose first count is a phrase change.
+   A section only carries a length and an optional name; what musicians call a section
+   (intro, verse, chorus, break, …) is just its name. */
+
+/* Default display names ("Phrase 1", "Phrase 2", …). A section's own `name` wins. */
+function autoSectionNames(sections) {
+  return (sections || []).map((s, i) => 'Phrase ' + (i + 1));
+}
 
 // Builds the music timeline: one entry per count of the song.
 function buildMusic(song, minLen) {
-  const out = []; let phraseNo = 0;
-  const secs = song.map(s => Object.assign({}, s));
+  const out = [];
+  const secs = (song || []).map(s => ({ len: s.len, name: s.name, virtual: s.virtual }));
   let total = secs.reduce((a, s) => a + s.len, 0);
-  while (total < minLen + 8) { secs.push({ type: 'phrase', len: 32, virtual: true }); total += 32; }
+  while (total < minLen + 8) { secs.push({ len: 32, virtual: true }); total += 32; }
+  const autoNames = autoSectionNames(secs);
   const sections = [];
   secs.forEach((s, si) => {
-    const def = SECTION_TYPES[s.type] || SECTION_TYPES.phrase;
-    if (def.phrase) phraseNo++;
-    const name = def.phrase ? (s.type === 'half' ? 'Half phrase ' : 'Phrase ') + phraseNo : def.label;
-    sections.push({ si, type: s.type, name, start: out.length, len: s.len, virtual: !!s.virtual, phraseNo: def.phrase ? phraseNo : null });
+    const custom = s.name == null ? '' : String(s.name).trim();
+    const name = custom || autoNames[si];
+    sections.push({ si, name, start: out.length, len: s.len, virtual: !!s.virtual });
     for (let i = 0; i < s.len; i++) {
       const eight = Math.floor(i / 8) + 1, beat = i % 8 + 1;
       let target = null;
-      if (i === 0) target = s.type === 'break' ? 'break' : (def.phrase ? 'phrase' : 'small1');
+      if (i === 0) target = 'phrase';
       else if (beat === 1) target = 'small1';
       else if (beat === 5) target = 'five';
-      out.push({ g: out.length, si, name, type: s.type, inSec: i + 1, eight, beat, target, virtual: !!s.virtual });
+      out.push({ g: out.length, si, name, inSec: i + 1, eight, beat, target, virtual: !!s.virtual });
     }
   });
   return { counts: out, sections };
@@ -99,7 +101,7 @@ function planScoreSame(a, b, cfg) {
 
 function planChoreography(patterns, sections, start) {
   const pats = shuffleList((patterns || []).filter(p => p && p.len > 0));
-  const secs = (sections || []).map(s => ({ type: s.type, len: s.len }));
+  const secs = (sections || []).map(s => ({ len: s.len }));
   const songLen = secs.reduce((a, s) => a + s.len, 0);
   const g0 = Math.max(0, (Number.isInteger(start) ? start : 1) - 1);
   const empty = { items: [], phrasesHit: 0, phrasesTotal: 0, small1sHit: 0, small1sTotal: 0 };
@@ -252,11 +254,11 @@ function beatFeel(entry) {
 
 /* ---------- Metronome ---------- */
 
-// Which click to play on a count: 'phrase' | 'break' | 'small1' | 'five' | 'beat'.
-// Every 1 (phrase change, break, small 1) gets a higher pitch than a regular beat.
+// Which click to play on a count: 'phrase' | 'small1' | 'five' | 'beat'.
+// Every 1 (phrase change, small 1) gets a higher pitch than a regular beat.
 function clickKind(entry, accentFives) {
   if (!entry) return 'beat';
-  if (entry.target === 'phrase' || entry.target === 'break' || entry.target === 'small1') return entry.target;
+  if (entry.target === 'phrase' || entry.target === 'small1') return entry.target;
   if (entry.target === 'five' && accentFives) return 'five';
   return 'beat';
 }
@@ -318,5 +320,5 @@ function seekTarget(range, g) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { SECTION_TYPES, buildMusic, computeTimeline, planChoreography, targetOf, beatFeel, clickKind, displayEnd, playRange, seekTarget, COUNT_IN_TAPS, COUNT_IN_TIMEOUT_MS, COUNT_IN_MIN_GAP_MS, countInBpm, countInTarget };
+  module.exports = { autoSectionNames, buildMusic, computeTimeline, planChoreography, targetOf, beatFeel, clickKind, displayEnd, playRange, seekTarget, COUNT_IN_TAPS, COUNT_IN_TIMEOUT_MS, COUNT_IN_MIN_GAP_MS, countInBpm, countInTarget };
 }

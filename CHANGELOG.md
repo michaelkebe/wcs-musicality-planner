@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Every song section can be given a free name (intro, verse, chorus, break, …). Unnamed sections are labelled Phrase 1, Phrase 2, … automatically.
+
+### Changed
+
+- Song sections are now plain phrases: every section's count 1 is a phrase change. A section only has a length and an optional name, without a separate type or kind.
+- Pattern library cards are more compact and follow the choreography card style, with their action buttons in a row at the bottom.
+
+### Removed
+
+- The break section type, its break hit target, the BRK ribbon/legend entry and its own metronome click. A break is now just a section you can name "Break".
+
+### Fixed
+
+- The sticky sidebar no longer scrolls behind the transport bar or shifts before sticking, and it ends flush with the main panels (the hit points box) at the bottom of the page.
+
 ## [1.3.1] - 2026-12-12
 
 ### Added

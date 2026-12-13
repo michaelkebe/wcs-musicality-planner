@@ -7,9 +7,9 @@ Plan **West Coast Swing** pattern choreographies and see which hit points land o
 - Pattern library with name, length (3, 6, 8, 10 …), hit points, color and note (pre-filled, fully editable)
 - Choreographies with **Rock & Go** (skip the last count, next pattern starts on its 2) and **extensions** (+2 / +4 / +6 / +8)
 - **Fill for phrases** builds a choreography from your pattern library that puts a hit point on every phrase change after the start, hitting small 1s when possible and mixing pattern lengths so it does not repeat the same pattern over and over. It adds 2-4 Rock & Gos and 2-4 extensions (mostly +2/+4) at random places in the song.
-- Song structures: several named songs, each with its own tempo, built from phrases, half phrases, extra 8s and breaks
-- Timeline grid (one row = one 8-count); a potential hit point that lands on a phrase change, small 1 or break gets a gold corner ribbon (PC / 1 / BRK) that flashes when the metronome plays it; up beats (even) lightly shaded, down beats (odd) plain
-- **Metronome** with a moving playhead in the grid: higher pitch on every 1 (highest on phrase changes and breaks), tap tempo, loop, follow, optional hit-point sound. **Space** plays and stops it.
+- Song structures: several named songs, each with its own tempo, built from freely named phrases (intro, verse, chorus, break, … — what you call them is up to you)
+- Timeline grid (one row = one 8-count); a potential hit point that lands on a phrase change or small 1 gets a gold corner ribbon (PC / 1) that flashes when the metronome plays it; up beats (even) lightly shaded, down beats (odd) plain
+- **Metronome** with a moving playhead in the grid: higher pitch on every 1 (highest on phrase changes), tap tempo, loop, follow, optional hit-point sound. **Space** plays and stops it.
 - Autosave in the browser, plus JSON import/export (everything, or one pattern, song structure or choreography at a time)
 
 Zero runtime dependencies, zero npm dependencies. Plain HTML/CSS/JS.
@@ -139,7 +139,7 @@ The bar at the bottom of the page:
 | Hit sound | Extra "clap" on every pattern hit point, so you can hear whether it lands on a 1 |
 | Accent 5s | Slightly higher click on beat 5 |
 
-Pitches: phrase change / break A6 (1760 Hz), small 1 E6 (1319 Hz), 5 C6 (1047 Hz, optional), other beats A5 (880 Hz).
+Pitches: phrase change A6 (1760 Hz), small 1 E6 (1319 Hz), 5 C6 (1047 Hz, optional), other beats A5 (880 Hz).
 Audio uses the Web Audio API with a lookahead scheduler, so timing stays steady even when the page is busy.
 On phones, turn off silent mode if you hear nothing.
 
@@ -160,8 +160,11 @@ On phones, turn off silent mode if you hear nothing.
 
 ## How the counting works
 
-- Song counts are grouped into 8-counts. Count 1 of a phrase is a **phrase change**, count 1 of a break is a **break**,
-  and every other 1 of an 8-count is a **small 1**. Optionally 5s can count as targets too.
+- Song counts are grouped into 8-counts. Count 1 of a phrase is a **phrase change**, and every other 1 of an
+  8-count is a **small 1**. Optionally 5s can count as targets too.
+- A song is built from sections. Every section is a phrase with a length and an optional name, so you can call
+  it intro, verse, chorus, break, outro — whatever helps you hear the song. Sections without a name are
+  labelled **Phrase 1**, **Phrase 2**, … automatically.
 - A pattern of length *L* runs counts 1…*L* (+ extension).
 - **Rock & Go** on a pattern: it ends on *L−1* (rock), and the next pattern starts on its **2**, so the choreography gets 2 counts shorter.
 - A hit point is a pattern count. It's a hit when that count lands on a target in the song.
