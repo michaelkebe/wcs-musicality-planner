@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.2] - 2026-12-13
+
 ### Fixed
 
 - The default pattern "Underarm Turn (Cutoff)" now has the correct length of 4 counts instead of 3.
