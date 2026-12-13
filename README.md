@@ -4,7 +4,7 @@ Plan **West Coast Swing** pattern choreographies and see which hit points land o
 
 **[Open the live planner →](https://michaelkebe.github.io/wcs-musicality-planner/)**
 
-- Pattern library with name, length (3, 6, 8, 10 …), hit points, color and note (pre-filled, fully editable)
+- Pattern library with name, length, hit points, color and note (pre-filled, fully editable)
 - Choreographies with **Rock & Go** (skip the last count, next pattern starts on its 2) and **extensions** (+2 / +4 / +6 / +8)
 - **Fill for phrases** builds a choreography from your pattern library that puts a hit point on every phrase change after the start, hitting small 1s when possible and mixing pattern lengths so it does not repeat the same pattern over and over. It adds 2-4 Rock & Gos and 2-4 extensions (mostly +2/+4) at random places in the song.
 - Song structures: several named songs, each with its own tempo, built from freely named phrases (intro, verse, chorus, break, … — what you call them is up to you)
