@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-13
+
 ### Fixed
 
 - The page no longer grows wider than a phone screen when a pattern, choreography, song or section
