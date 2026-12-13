@@ -68,7 +68,7 @@ function defaultState() {
   return JSON.parse(JSON.stringify({
     version: 4,
     patterns: DEFAULT_PATTERNS,
-    settings: { showFives: false, onlyTargets: false, volume: 0, loop: true, follow: true, hitSound: false, accentFives: false },
+    settings: { showFives: false, onlyTargets: false, volume: 0, loop: true, follow: true, hitSound: false, accentFives: false, transportHidden: false },
     songs: DEFAULT_SONGS,
     currentSong: 'uu3tp81j',
     choreographies: DEFAULT_CHOREOGRAPHIES,
@@ -150,7 +150,8 @@ function normalize(d) {
     loop: ds.loop == null ? true : !!ds.loop,
     follow: ds.follow == null ? true : !!ds.follow,
     hitSound: !!ds.hitSound,
-    accentFives: !!ds.accentFives
+    accentFives: !!ds.accentFives,
+    transportHidden: !!ds.transportHidden
   };
   const pidFix = new Map(), usedPids = new Set();
   d.patterns = d.patterns.filter(p => p && typeof p === 'object' && !Array.isArray(p)).map((p, i) => {
@@ -248,10 +249,12 @@ function focusSelector(el) {
 function updateViewportMetrics() {
   const app = document.getElementById('app'); if (!app) return;
   const header = app.querySelector('header');
-  const transport = app.querySelector('.transport');
+  // When the bar is hidden, its small "show" handle takes its place, so the sidebar and the
+  // body's bottom padding still stop above something visible.
+  const bar = app.querySelector('.transport, .transport-show');
   const root = document.documentElement;
   if (header) root.style.setProperty('--header-h', header.getBoundingClientRect().height + 'px');
-  if (transport) root.style.setProperty('--transport-h', transport.getBoundingClientRect().height + 'px');
+  if (bar) root.style.setProperty('--transport-h', bar.getBoundingClientRect().height + 'px');
 }
 let renderedTab = null;
 function render() {
@@ -843,7 +846,7 @@ function scrollCellIntoView(cell) {
   {
     if (!cell.offsetParent) return; // the timeline is hidden (e.g. the Patterns view on a phone)
     const r = cell.getBoundingClientRect();
-    const bar = document.querySelector('.transport');
+    const bar = document.querySelector('.transport, .transport-show');
     // On phones the sticky view tabs are the top chrome; the header scrolls away.
     const nav = document.querySelector('.mnav'); const navR = nav && nav.getBoundingClientRect();
     const head = document.querySelector('header');
@@ -858,6 +861,11 @@ function scrollCellIntoView(cell) {
 function renderTransport(tl) {
   const s = state.settings; const bpm = curSong().bpm;
   const selPl = ui.sel ? tl.placements.find(p => p.uid === ui.sel) : null;
+  // The bar can be hidden by hand to give the timeline more room. A small handle takes its
+  // place so it can always be brought back.
+  if (s.transportHidden) {
+    return `<button class="transport-show ${metro.playing ? 'is-playing' : ''}" data-a="m-transport" title="Show the player bar" aria-label="Show the player bar" aria-expanded="false"><span class="ts-ico" aria-hidden="true">▴</span> Player${metro.playing ? ' · playing' : ''}</button>`;
+  }
   return `<div class="transport ${metro.playing ? 'is-playing' : ''}">
     <button class="play ${metro.playing ? 'on' : ''}" data-a="m-play" title="Play / stop (Space)" aria-label="Play or stop">${metro.playing ? '■ Stop' : (selPl ? `▶ Play from #${selPl.idx + 1}` : '▶ Play')}</button>
     <button class="countin ${countInActive() ? 'on' : ''}" data-a="m-count" title="Count-in (C): tap 5, 6, 7, 8, 1 on the beat. The taps set the tempo and playback starts on the 1${selPl ? ` of pattern #${selPl.idx + 1}'s 8-count` : ''}. Pause over 2 s = start over, Esc = cancel." aria-label="Count-in"><span class="ci-lbl">Count-in</span>${COUNT_IN_TAPS.map((n, i) => `<span data-i="${i}" class="${i < ci.taps.length - 1 ? 'done' : i === ci.taps.length - 1 ? 'cur' : ''}">${n}</span>`).join('')}</button>
@@ -878,6 +886,7 @@ function renderTransport(tl) {
     </div>
     <div class="mpos" id="mPos"></div>
     ${metro.playing ? '<span class="small muted seekhint">Click a beat to jump</span>' : ''}
+    <button class="sm transport-hide" data-a="m-transport" title="Hide the player bar" aria-label="Hide the player bar" aria-expanded="true"><span class="hide-lbl">Hide </span>▾</button>
   </div>`;
 }
 
@@ -1111,6 +1120,7 @@ document.addEventListener('click', ev => {
       [q.items[i], q.items[j]] = [q.items[j], q.items[i]];
       changed(); break; }
     case 'm-opts': ui.opts = !ui.opts; render(); break;
+    case 'm-transport': state.settings.transportHidden = !state.settings.transportHidden; changed(); break;
     case 'it-rg': { const [q, i] = findItem(el.dataset.uid); q.items[i].rg = !q.items[i].rg; changed(); break; }
     case 'it-ext': { const [q, i] = findItem(el.dataset.uid); const it = q.items[i]; it.ext = it.ext >= 8 ? 0 : it.ext + 2; changed(); break; }
     case 'it-dup': { const [q, i] = findItem(el.dataset.uid); q.items.splice(i + 1, 0, Object.assign({}, q.items[i], { uid: uid() })); changed(); break; }

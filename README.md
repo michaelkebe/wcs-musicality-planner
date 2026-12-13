@@ -139,6 +139,7 @@ The bar at the bottom of the page:
 | Loop / Follow | Repeat at the end; keep the current count in view by scrolling |
 | Hit sound | Extra "clap" on every pattern hit point, so you can hear whether it lands on a 1 |
 | Accent 5s | Slightly higher click on beat 5 |
+| ▾ Hide / ▴ Player | Hide the bar to give the timeline more room. A small "Player" handle stays in the bottom-left corner and brings it back; the choice is remembered. **Space** still plays and stops while it is hidden. |
 
 Pitches: phrase change A6 (1760 Hz), small 1 E6 (1319 Hz), 5 C6 (1047 Hz, optional), other beats A5 (880 Hz).
 Audio uses the Web Audio API with a lookahead scheduler, so timing stays steady even when the page is busy.

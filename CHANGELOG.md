@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The metronome bar can be hidden by hand (▾ Hide) to give the timeline more room. A small
+  "Player" handle in the bottom-left corner brings it back, and the setting is remembered.
+
 ## [2.1.0] - 2026-12-13
 
 ### Added

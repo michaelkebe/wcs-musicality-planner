@@ -150,6 +150,10 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
 - `AudioContext` is created lazily inside the Play click (browser autoplay rules, iOS).
 - Sounds are in `CLICK`. Every 1 must stay higher-pitched than regular beats (maintainer requirement).
 - Transport is a fixed bar at the bottom (`renderTransport`). `body` has bottom padding for it.
+  It can be hidden by hand (`state.settings.transportHidden`, the ▾ Hide button); then
+  `renderTransport` renders the small fixed `.transport-show` handle instead, and
+  `updateViewportMetrics()` measures `.transport, .transport-show` so `--transport-h` (sidebar
+  height, body padding) follows whichever one is on screen. Space still plays/stops while hidden.
 - **Seek while playing**: `pointerdown` on `.cell[data-g]` while playing calls `metroSeek(g)` (on press, like
   Play/Tap). The following `click` is swallowed so it doesn't select a pattern. Stopped: cell clicks select
   patterns as before. Playback always covers the whole song, so any beat before the end can be jumped to;
