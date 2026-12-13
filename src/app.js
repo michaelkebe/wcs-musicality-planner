@@ -30,7 +30,7 @@ const DEFAULT_PATTERNS = [
   { id: 'rh3fmgyc', name: "Free Spin", len: 6, hits: [3], color: '#e84393', note: "" },
   { id: 'mf7zi2kc', name: "Whip", len: 8, hits: [5], color: '#8d6e63', note: "" },
   { id: 'dceus75s', name: "Reverse Whip", len: 8, hits: [5], color: '#16a085', note: "" },
-  { id: 'tctwnx1h', name: "Underarm Turn (Cutoff)", len: 3, hits: [3], color: '#546e7a', note: "" },
+  { id: 'tctwnx1h', name: "Underarm Turn (Cutoff)", len: 4, hits: [3], color: '#546e7a', note: "" },
   { id: 'u4pvbt8i', name: "Back to Back", len: 6, hits: [3], color: '#7cb342', note: "" },
   { id: '88agilm8', name: "Showgirl", len: 6, hits: [3], color: '#4f8cff', note: "" },
   { id: '34dnddc2', name: "Slingshot", len: 6, hits: [3], color: '#ff7a59', note: "" },
