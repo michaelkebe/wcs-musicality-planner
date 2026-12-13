@@ -305,7 +305,7 @@ function render() {
   const tab = ui.tab === 'timeline' ? 'patterns' : ui.tab;
   // render() replaces #app, which would reset the sidebar scroll on every edit (e.g. the song
   // length spinner) and drop focus from the field being edited. Carry both over, but start a
-  // tab switch at the top.
+  // tab switch with a fresh sidebar; case 'tab' moves the page onto the .mnav line on phones.
   const prevSide = app.querySelector('.side');
   const sideScroll = prevSide && tab === renderedTab ? prevSide.scrollTop : 0;
   const keepFocus = app.contains(document.activeElement) ? focusSelector(document.activeElement) : null;
@@ -1134,7 +1134,12 @@ document.addEventListener('click', ev => {
     case 'tab': {
       const was = ui.tab; ui.tab = el.dataset.v;
       render();
-      if (was !== ui.tab && isNarrow()) window.scrollTo(0, 0);
+      // On phones, land with the sticky .mnav (the Views line) at the top of the viewport
+      // instead of jumping to the very top and showing the whole header again.
+      if (was !== ui.tab && isNarrow()) {
+        const nav = document.querySelector('.mnav');
+        if (nav) window.scrollTo(0, window.scrollY + nav.getBoundingClientRect().top);
+      }
       break; }
     case 'add': choreo.items.push({ uid: uid(), pid: el.dataset.id, rg: false, ext: 0 }); changed(); break;
     case 'pat-new': openPatternEditor(null); break;

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- On phones, switching between the views (Timeline, Patterns, Song, Help) now scrolls to the Views
+  bar instead of jumping to the very top, so the whole header no longer shows up again.
+
 ## [2.3.0] - 2026-12-13
 
 ### Added

@@ -105,7 +105,9 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
 - **Full re-render**: `render()` rebuilds `#app` via template strings on every change. After *any* state mutation,
   call **`changed()`**. It marks dirty, persists to localStorage and re-renders. Use `render()` alone for
   ui-only changes. `render()` carries over the sidebar's scroll position and the focus of a focused
-  `<input data-a>` (so spinner/arrow steppers keep working); a tab switch starts at the top.
+  `<input data-a>` (so spinner/arrow steppers keep working); a tab switch resets the sidebar scroll
+  and, on phones, scrolls the page so the sticky `.mnav` (the Views line) sits at the top of the
+  viewport instead of jumping to the very top.
   `updateViewportMetrics()` sets `--header-h` / `--transport-h` (fractional measured heights) after each render
   and on resize; the sticky sidebar's max height and the body's bottom padding use them, together with
   `--layout-pad`, `--body-gap` and `--side-bottom-gap`, so the fixed transport never covers the sidebar and it
