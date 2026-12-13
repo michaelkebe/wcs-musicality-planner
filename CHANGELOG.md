@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- On phones and narrow tablets the app switches between the library and the timeline with a tab bar instead of stacking them, and choreography cards get move-left/move-right buttons (drag & drop does not work on touch screens).
+- A compact "Options" toggle in the metronome bar on phones reveals loop, follow, hit sound, accent 5s and volume only when you need them.
+
+### Changed
+
+- Phone layout: the header scrolls away instead of staying pinned, touch controls are larger, choreography cards are full width, and the metronome bar is reduced to two rows.
+- Icon-only buttons now carry accessible labels for screen readers and touch devices.
+
+### Fixed
+
+- The down/up beat badge keeps a fixed width in the status line and on the timeline playhead, so the content next to it no longer shifts when the beat feel changes.
+- Safe-area insets keep the header and metronome bar clear of the notch and home indicator, and form fields use 16px text on phones so iOS Safari no longer zooms in when they get focus.
+
 ## [2.0.0] - 2026-12-13
 
 ### Added

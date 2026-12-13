@@ -193,9 +193,9 @@ body{padding-bottom:calc(var(--transport-h) + var(--body-gap))}
 .transport .play:active,.transport .countin:active,[data-a="m-tap"]:active{transform:scale(.97)}
 /* down / up beats: up beats (even) get a barely visible shade, on top of any cell color */
 .cell.up::before{content:"";position:absolute;inset:0;background:rgba(29,35,48,.035);pointer-events:none}
-.cell.now::after{content:attr(data-feel);position:absolute;top:2px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;padding:0 4px;border-radius:4px;background:#1d2330;color:#fff;line-height:13px}
+.cell.now::after{content:attr(data-feel);position:absolute;top:2px;left:50%;transform:translateX(-50%);width:40px;text-align:center;font-size:9px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;padding:0;border-radius:4px;background:#1d2330;color:#fff;line-height:13px}
 .cell.now.up::after{background:#fff;color:#1d2330;box-shadow:0 0 0 1px #1d2330}
-.feel{display:inline-block;min-width:40px;text-align:center;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;padding:1px 6px;border-radius:10px}
+.feel{display:inline-block;min-width:52px;text-align:center;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;padding:1px 6px;border-radius:10px}
 .feel.down{background:#1d2330;color:#fff}
 .feel.up{background:#fff;color:#1d2330;box-shadow:inset 0 0 0 1px #1d2330}
 @media (max-width:640px){.cell.now::after{content:none}}
@@ -242,3 +242,93 @@ body.metro-playing .cell.now:is(.hit-phrase,.hit-small1,.hit-five){animation:cel
 @keyframes ci-target{0%,100%{box-shadow:inset 0 0 0 2px rgba(217,154,0,.9)}50%{box-shadow:inset 0 0 0 4px rgba(255,216,77,1)}}
 .cell.ci-target{animation:ci-target .9s ease-in-out infinite;z-index:1}
 @media (prefers-reduced-motion:reduce){.cell.ci-target{animation:none;box-shadow:inset 0 0 0 3px #d99a00}}
+
+/* ---------- narrow layouts: phones and tablets ----------
+   The layout already collapses to one column at 900px. Below that, the `.mnav` bar switches
+   between the library (Patterns / Song / Help) and the main timeline instead of stacking them,
+   so you never have to scroll past the whole library to reach the grid. */
+.mnav{display:none}
+.opt-toggle{display:none}
+.chip .mv{display:none}
+button,[data-a],.cell[data-g]{touch-action:manipulation}
+/* Notch and home-indicator insets (env() is 0 on screens that have none). */
+.layout{padding-left:calc(var(--layout-pad) + env(safe-area-inset-left,0px));padding-right:calc(var(--layout-pad) + env(safe-area-inset-right,0px))}
+header{padding-left:calc(16px + env(safe-area-inset-left,0px));padding-right:calc(16px + env(safe-area-inset-right,0px))}
+.transport{padding-left:calc(16px + env(safe-area-inset-left,0px));padding-right:calc(16px + env(safe-area-inset-right,0px));padding-bottom:calc(9px + env(safe-area-inset-bottom,0px))}
+.toast{bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+
+@media (max-width:900px){
+  /* Scrolling the header away returns its height to the content (and to the transport). */
+  header{position:static}
+  .mnav{display:flex;gap:4px;position:sticky;top:0;z-index:22;padding:4px var(--layout-pad);padding-left:calc(4px + env(safe-area-inset-left,0px));padding-right:calc(4px + env(safe-area-inset-right,0px));background:var(--bg);box-shadow:0 1px 0 var(--line)}
+  .mnav button{flex:1;min-width:0;padding:7px 4px;font-size:12.5px}
+  .mnav button.on{background:#1d2330;color:#fff;border-color:#1d2330}
+  .side .tabs{display:none}
+  .chip .mv{display:inline-flex}
+  .chip{flex:1 1 240px;width:auto;min-width:0}
+  body:not(.m-view-main) main{display:none}
+  body.m-view-main aside.side{display:none}
+}
+
+@media (max-width:640px){
+  :root{--layout-pad:4px;--body-gap:4px}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  /* Bigger touch targets. */
+  button{min-height:38px}
+  button.sm{min-height:34px;padding:6px 9px;font-size:13px}
+  .hitpick button{width:44px;height:42px}
+  .colors button{width:32px;height:32px}
+  .panel{padding:10px;border-radius:10px}
+  /* iOS Safari zooms into a focused field whose text is smaller than 16px. */
+  input,select,textarea{font-size:16px}
+
+  header{padding:8px 10px;padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px));gap:6px}
+  header h1{width:auto;flex:1;min-width:0;margin:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;order:1}
+  header h1 .h1-tail,header h1 .ver,header .grow{display:none}
+  header .topactions{flex-wrap:nowrap;gap:6px;margin-left:0;order:2}
+  header .topactions button{min-height:32px;padding:4px 8px;font-size:12px}
+  header .libgroup{flex:1 1 100%;min-width:0;padding:2px 3px 2px 8px;order:3}
+  header .libgroup .lbl{font-size:9px;margin-right:1px}
+  header .libgroup select{flex:1;min-width:0;max-width:none}
+  header .libgroup button{min-width:34px;min-height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:15px}
+
+  /* Transport: Play + Count-in, then one tempo row; the rarer switches live behind Options. */
+  .transport{padding:6px 8px;padding-left:calc(8px + env(safe-area-inset-left,0px));padding-right:calc(8px + env(safe-area-inset-right,0px));padding-bottom:calc(6px + env(safe-area-inset-bottom,0px));gap:6px 8px}
+  .transport .play{order:1;flex:1 1 auto;min-width:0;min-height:42px}
+  .transport .countin{order:2;flex:0 0 auto;min-height:42px;padding:5px 7px}
+  .transport .countin .ci-lbl{display:none}
+  .transport .mpos{order:0;flex:1 1 100%;min-width:0;font-size:12px}
+  .transport .mpos:empty{display:none}
+  .transport .tgroup{order:4;flex:1 1 100%;gap:5px}
+  .transport .lbl-bpm{display:none}
+  .transport .tgroup.opts{order:5;display:none}
+  .transport .tgroup.opts.open{display:flex}
+  .opt-toggle{order:3;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:42px;padding:5px 9px;font-size:15px}
+  .opt-toggle.on{background:#1d2330;border-color:#1d2330;color:#fff}
+  .transport input[type=number]{width:56px}
+  .ci-pop{left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(104px + env(safe-area-inset-bottom,0px));width:72px;height:72px;font-size:42px}
+
+  /* Choreography cards stack full width so their buttons are easy to reach. */
+  .chip{width:100%;flex:1 1 100%}
+  .chip .b [data-a="it-ext"]{min-width:0}
+
+  /* Timeline */
+  .legend{gap:6px 8px;font-size:11px;margin-bottom:6px}
+  .row{grid-template-columns:44px repeat(8,minmax(0,1fr));gap:2px;margin-bottom:2px}
+  .rlab{font-size:9.5px}
+  .cell{height:54px}
+  .cell .pc{font-size:18px}
+  .sec-h{font-size:12px;margin-top:10px}
+  .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px}
+
+  .ov{padding:16px 8px;padding-top:calc(16px + env(safe-area-inset-top,0px))}
+  .modal{padding:14px}
+}
+
+/* Coarse pointers (touch) get touch-sized controls even on wider screens. */
+@media (pointer:coarse){
+  button{min-height:38px}
+  button.sm{min-height:34px;padding:6px 9px}
+  input,select,textarea{font-size:16px}
+  .chip .mv{display:inline-flex}
+}

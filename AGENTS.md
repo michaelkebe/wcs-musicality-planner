@@ -110,6 +110,14 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
   and on resize; the sticky sidebar's max height and the body's bottom padding use them, together with
   `--layout-pad`, `--body-gap` and `--side-bottom-gap`, so the fixed transport never covers the sidebar and it
   ends flush with the main panels.
+- **Narrow layout (≤900px)**: the sidebar and the main panels are never stacked. The `.mnav` tab bar
+  (Timeline / Patterns / Song / Help) switches between them; `ui.tab === 'timeline'` is a narrow-only
+  destination and `document.body` gets `m-view-main`, which the CSS uses to hide one column. On wide
+  screens `main` is always visible and `ui.tab === 'timeline'` falls back to `patterns` (`const tab` in
+  `render()`). The `isNarrow()` helper and the `matchMedia` change listener keep this in sync; the default
+  tab on a narrow screen is Timeline. The header is static (scrolls away) below 900px, while `.mnav` sticks
+  to the top. Choreography chips get ←/→ move buttons (`it-left` / `it-right`) where drag & drop is not
+  available. `ui.opts` opens the metronome options group on phones.
 - **Event delegation**: one `click` and one `change` listener on `document`. Interactive elements carry
   `data-a="<action>"` (plus `data-id`, `data-uid`, `data-i`, `data-v`). To add a feature, add markup with a new
   `data-a` and a `case` in the `switch`. Don't attach listeners inside render functions, except for drag & drop
@@ -272,7 +280,8 @@ Don't bump `version`, commit release metadata or create tags unless the maintain
 
 - UI text is **English**. Use dance terms consistently: *pattern*, *hit point*, *phrase change*, *small 1*,
   *Rock & Go (R&G)*, *extension (Ext)*, *8-count*, *anchor*.
-- Keep the app accessible on phones (layout collapses at 900px). Test narrow widths when changing layout.
+- Keep the app accessible on phones (layout collapses at 900px, see the narrow-layout note above). Test
+  narrow widths and, when touching the transport, both the stopped and playing/Options-open heights.
 - No tracking, analytics or network calls.
 - Small focused commits with clear messages. Update `README.md` (user-facing) and this file (architecture,
   conventions) when you change behavior or structure. User-facing changes get a line under

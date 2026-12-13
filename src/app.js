@@ -14,6 +14,10 @@ const ribbon = (t, extra = '') => `<span class="ribbon r-${t}${extra}">${RIBBON[
 const PALETTE = ['#4f8cff','#ff7a59','#2bb673','#a463f2','#f5b700','#00a8a8','#e84393','#8d6e63','#c0392b','#16a085','#6c5ce7','#d35400','#546e7a','#7cb342'];
 const uid = () => Math.random().toString(36).slice(2, 10);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+/* Narrow layouts (phones and tablets) collapse to one column and switch between the
+   library and the main panels with the `.mnav` tab bar. */
+const NARROW_MQ = '(max-width:900px)';
+const isNarrow = () => !!(window.matchMedia && window.matchMedia(NARROW_MQ).matches);
 
 /* Default pattern library. IDs are fixed so exported choreographies that use the
    defaults stay linked to them across devices and versions. */
@@ -214,7 +218,7 @@ function normalize(d) {
 function clampBpm(v) { return Math.max(40, Math.min(220, Math.round(+v || 100))); }
 
 let state = loadInitial();
-let ui = { tab: 'patterns', sel: null, dragUid: null, dirty: false, delChoreoArm: false, delSongArm: false, resetArm: false, choreoClearArm: false, fillArm: false };
+let ui = { tab: isNarrow() ? 'timeline' : 'patterns', opts: false, sel: null, dragUid: null, dirty: false, delChoreoArm: false, delSongArm: false, resetArm: false, choreoClearArm: false, fillArm: false };
 const patMap = () => Object.fromEntries(state.patterns.map(p => [p.id, p]));
 const curChoreo = () => state.choreographies.find(c => c.id === state.currentChoreo);
 const curSong = () => state.songs.find(s => s.id === state.currentSong) || state.songs[0];
@@ -255,30 +259,33 @@ function render() {
   const tl = computeTimeline(choreo, pm);
   const music = buildMusic(curSong().sections, tl.endG);
   const app = document.getElementById('app');
+  // 'timeline' is a narrow-layout destination only; on wide screens the main panels are
+  // always visible and the sidebar falls back to the pattern library.
+  const tab = ui.tab === 'timeline' ? 'patterns' : ui.tab;
   // render() replaces #app, which would reset the sidebar scroll on every edit (e.g. the song
   // length spinner) and drop focus from the field being edited. Carry both over, but start a
   // tab switch at the top.
   const prevSide = app.querySelector('.side');
-  const sideScroll = prevSide && ui.tab === renderedTab ? prevSide.scrollTop : 0;
+  const sideScroll = prevSide && tab === renderedTab ? prevSide.scrollTop : 0;
   const keepFocus = app.contains(document.activeElement) ? focusSelector(document.activeElement) : null;
   app.innerHTML = `
   <header>
-    <h1>WCS <span>Musicality</span> Planner <small style="font-weight:400;font-size:11px;opacity:.6"><a href="${CHANGELOG_URL}" target="_blank" rel="noopener" title="View the changelog">${esc(APP_VERSION === 'dev' ? 'dev' : 'v' + APP_VERSION)}</a></small></h1>
+    <h1><span class="h1-main">WCS <span>Musicality</span></span><span class="h1-tail"> Planner</span> <small class="ver" style="font-weight:400;font-size:11px;opacity:.6"><a href="${CHANGELOG_URL}" target="_blank" rel="noopener" title="View the changelog">${esc(APP_VERSION === 'dev' ? 'dev' : 'v' + APP_VERSION)}</a></small></h1>
     <span class="libgroup">
       <span class="lbl">Song</span>
-      <select id="songSel" title="Song structure">${state.songs.map(s => `<option value="${esc(s.id)}" ${s.id === state.currentSong ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
-      <button data-a="song-new" title="New song structure">＋</button>
-      <button data-a="song-dup" title="Duplicate song structure">⧉</button>
-      <button data-a="song-ren" title="Rename song structure">✎</button>
-      <button data-a="song-del" title="Delete song structure" ${ui.delSongArm ? 'class="armed"' : ''}>${ui.delSongArm ? 'Delete?' : '✕'}</button>
+      <select id="songSel" title="Song structure" aria-label="Song structure">${state.songs.map(s => `<option value="${esc(s.id)}" ${s.id === state.currentSong ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+      <button data-a="song-new" title="New song structure" aria-label="New song structure">＋</button>
+      <button data-a="song-dup" title="Duplicate song structure" aria-label="Duplicate song structure">⧉</button>
+      <button data-a="song-ren" title="Rename song structure" aria-label="Rename song structure">✎</button>
+      <button data-a="song-del" title="Delete song structure" aria-label="Delete song structure" ${ui.delSongArm ? 'class="armed"' : ''}>${ui.delSongArm ? 'Delete?' : '✕'}</button>
     </span>
     <span class="libgroup">
       <span class="lbl">Choreography</span>
-      <select id="choreoSel" title="Choreography">${state.choreographies.map(c => `<option value="${esc(c.id)}" ${c.id === state.currentChoreo ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
-      <button data-a="choreo-new" title="New choreography">＋</button>
-      <button data-a="choreo-dup" title="Duplicate choreography">⧉</button>
-      <button data-a="choreo-ren" title="Rename choreography">✎</button>
-      <button data-a="choreo-del" title="Delete choreography" ${ui.delChoreoArm ? 'class="armed"' : ''}>${ui.delChoreoArm ? 'Delete?' : '✕'}</button>
+      <select id="choreoSel" title="Choreography" aria-label="Choreography">${state.choreographies.map(c => `<option value="${esc(c.id)}" ${c.id === state.currentChoreo ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+      <button data-a="choreo-new" title="New choreography" aria-label="New choreography">＋</button>
+      <button data-a="choreo-dup" title="Duplicate choreography" aria-label="Duplicate choreography">⧉</button>
+      <button data-a="choreo-ren" title="Rename choreography" aria-label="Rename choreography">✎</button>
+      <button data-a="choreo-del" title="Delete choreography" aria-label="Delete choreography" ${ui.delChoreoArm ? 'class="armed"' : ''}>${ui.delChoreoArm ? 'Delete?' : '✕'}</button>
     </span>
     <span class="grow"></span>
     <span class="topactions">
@@ -287,14 +294,20 @@ function render() {
       <button data-a="export" title="Download everything as one JSON file">Export all${ui.dirty ? ' •' : ''}</button>
     </span>
   </header>
+  <nav class="mnav" aria-label="View">
+    <button data-a="tab" data-v="timeline" class="${ui.tab === 'timeline' ? 'on' : ''}">Timeline</button>
+    <button data-a="tab" data-v="patterns" class="${tab === 'patterns' ? 'on' : ''}">Patterns</button>
+    <button data-a="tab" data-v="song" class="${tab === 'song' ? 'on' : ''}">Song</button>
+    <button data-a="tab" data-v="help" class="${tab === 'help' ? 'on' : ''}">Help</button>
+  </nav>
   <div class="layout">
     <aside class="panel side">
       <div class="tabs">
-        <button data-a="tab" data-v="patterns" class="${ui.tab === 'patterns' ? 'on' : ''}">Patterns</button>
-        <button data-a="tab" data-v="song" class="${ui.tab === 'song' ? 'on' : ''}">Song structure</button>
-        <button data-a="tab" data-v="help" class="${ui.tab === 'help' ? 'on' : ''}">Help</button>
+        <button data-a="tab" data-v="patterns" class="${tab === 'patterns' ? 'on' : ''}">Patterns</button>
+        <button data-a="tab" data-v="song" class="${tab === 'song' ? 'on' : ''}">Song structure</button>
+        <button data-a="tab" data-v="help" class="${tab === 'help' ? 'on' : ''}">Help</button>
       </div>
-      ${ui.tab === 'patterns' ? renderLibrary(tl, music) : ui.tab === 'song' ? renderSong() : renderHelp()}
+      ${tab === 'patterns' ? renderLibrary(tl, music) : tab === 'song' ? renderSong() : renderHelp()}
     </aside>
     <main>
       ${renderChoreography(choreo, tl, music)}
@@ -303,7 +316,8 @@ function render() {
     </main>
   </div>
   ${renderTransport(tl)}`;
-  renderedTab = ui.tab;
+  renderedTab = tab;
+  document.body.classList.toggle('m-view-main', ui.tab === 'timeline');
   updateViewportMetrics();
   const side = app.querySelector('.side');
   if (keepFocus && side) { const el = side.querySelector(keepFocus); if (el) el.focus({ preventScroll: true }); }
@@ -336,10 +350,10 @@ function renderLibrary(tl, music) {
         <div class="badges">${nf.map(x => `<span class="bdg ${x.t}" title="Pattern count ${x.h}">${x.h} → ${x.t === 'none' ? '–' : x.t === 'skip' ? 'skipped' : TARGET_LABEL[x.t]}</span>`).join('')}</div>
       </div>
       <div class="acts">
-        <button class="sm" data-a="add" data-id="${esc(p.id)}" title="Add">＋</button>
-        <button class="sm" data-a="pat-dup" data-id="${esc(p.id)}" title="Duplicate pattern">⧉</button>
-        <button class="sm" data-a="pat-edit" data-id="${esc(p.id)}" title="Edit">✎</button>
-        <button class="sm" data-a="pat-exp" data-id="${esc(p.id)}" title="Export pattern">⤓</button>
+        <button class="sm" data-a="add" data-id="${esc(p.id)}" title="Add to choreography" aria-label="Add ${esc(p.name)} to choreography">＋</button>
+        <button class="sm" data-a="pat-dup" data-id="${esc(p.id)}" title="Duplicate pattern" aria-label="Duplicate ${esc(p.name)}">⧉</button>
+        <button class="sm" data-a="pat-edit" data-id="${esc(p.id)}" title="Edit pattern" aria-label="Edit ${esc(p.name)}">✎</button>
+        <button class="sm" data-a="pat-exp" data-id="${esc(p.id)}" title="Export pattern" aria-label="Export ${esc(p.name)}">⤓</button>
       </div>
     </div>`;
   }).join('')}`;
@@ -361,9 +375,9 @@ function renderSong() {
       <span class="small muted idx">${i + 1}</span>
       <input type="text" class="sname" maxlength="64" value="${esc(s.name || '')}" data-a="sec-name" data-i="${i}" placeholder="${esc(autoNames[i])}" title="Name this section; it is shown in the timeline and hit list">
       <input type="number" min="1" max="128" value="${s.len}" data-a="sec-len" data-i="${i}" title="Length in counts">
-      <button class="sm" data-a="sec-up" data-i="${i}">↑</button>
-      <button class="sm" data-a="sec-down" data-i="${i}">↓</button>
-      <button class="sm danger" data-a="sec-del" data-i="${i}">✕</button>
+      <button class="sm" data-a="sec-up" data-i="${i}" title="Move up" aria-label="Move section up">↑</button>
+      <button class="sm" data-a="sec-down" data-i="${i}" title="Move down" aria-label="Move section down">↓</button>
+      <button class="sm danger" data-a="sec-del" data-i="${i}" title="Delete section" aria-label="Delete section">✕</button>
     </div>`).join('')}
   <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px">
     <button class="sm" data-a="sec-add">+ Phrase (32)</button>
@@ -380,6 +394,7 @@ function renderSong() {
 
 function renderHelp() {
   return `<div class="small" style="line-height:1.5">
+  <p>On a phone or narrow tablet, use the <b>Timeline / Patterns / Song / Help</b> tabs to switch between the choreography and timeline and the library. Drag &amp; drop reordering is desktop-only; on touch screens use the <b>← →</b> buttons on a choreography card.</p>
   <p><b>Patterns</b> have a name, a length (6, 8, 10 …) and <b>hit points</b>, the pattern counts that can hit a 1 in the music (e.g. a whip on 3 or 5).</p>
   <p><b>Choreography:</b> click patterns to add them. Drag the cards to reorder them. <b>Fill for phrases</b> replaces the choreography with patterns from your library so that a hit point lands on every phrase change after the start; it also tries to hit small 1s, mixes up pattern lengths and adds 2-4 R&amp;Gs and 2-4 mostly-short extensions spread through the song.</p>
   <p><b>R&amp;G (Rock &amp; Go):</b> the pattern skips its last count (rock instead of anchor) and the next pattern starts on its 2. That's 2 counts shorter in total.</p>
@@ -425,10 +440,12 @@ function renderChoreography(choreo, tl, music) {
           <div class="t" data-a="it-sel" data-uid="${it.uid}" title="${esc(p.name)}"><span class="n">#${i + 1}</span><span class="name">${esc(p.name)}</span></div>
           <div class="m" data-a="it-sel" data-uid="${it.uid}" title="${esc(meta)}">${esc(meta)}</div>
           <div class="b">
+            <button class="sm mv" data-a="it-left" data-uid="${it.uid}" title="Move earlier" aria-label="Move ${esc(p.name)} earlier">←</button>
+            <button class="sm mv" data-a="it-right" data-uid="${it.uid}" title="Move later" aria-label="Move ${esc(p.name)} later">→</button>
             <button class="sm ${it.rg ? 'on' : ''}" data-a="it-rg" data-uid="${it.uid}" title="Rock & Go: skip the last count, next pattern starts on 2">R&amp;G</button>
             <button class="sm ${it.ext ? 'on' : ''}" data-a="it-ext" data-uid="${it.uid}" title="Extend by +2 / +4 / +6 / +8 counts">Ext${it.ext ? ' +' + it.ext : ''}</button>
-            <button class="sm" data-a="it-dup" data-uid="${it.uid}" title="Duplicate">⧉</button>
-            <button class="sm danger" data-a="it-del" data-uid="${it.uid}">✕</button>
+            <button class="sm" data-a="it-dup" data-uid="${it.uid}" title="Duplicate" aria-label="Duplicate ${esc(p.name)}">⧉</button>
+            <button class="sm danger" data-a="it-del" data-uid="${it.uid}" title="Remove from choreography" aria-label="Remove ${esc(p.name)} from choreography">✕</button>
           </div>
         </div>`;
       }).join('') : `<div class="empty">Empty. Click a pattern in the library to add it.</div>`}
@@ -824,9 +841,13 @@ function applyNow(scroll) {
 function scrollCellIntoView(cell) {
   if (!cell || !cell.getBoundingClientRect) return;
   {
+    if (!cell.offsetParent) return; // the timeline is hidden (e.g. the Patterns view on a phone)
     const r = cell.getBoundingClientRect();
-    const bar = document.querySelector('.transport'); const head = document.querySelector('header');
-    const top = (head ? head.getBoundingClientRect().bottom : 0) + 8;
+    const bar = document.querySelector('.transport');
+    // On phones the sticky view tabs are the top chrome; the header scrolls away.
+    const nav = document.querySelector('.mnav'); const navR = nav && nav.getBoundingClientRect();
+    const head = document.querySelector('header');
+    const top = (navR && navR.height ? navR.bottom : head ? head.getBoundingClientRect().bottom : 0) + 8;
     const bottom = (bar ? bar.getBoundingClientRect().top : window.innerHeight) - 8;
     if (r.top < top || r.bottom > bottom) {
       window.scrollTo({ top: window.scrollY + r.top - (top + bottom) / 2 + r.height / 2, behavior: 'smooth' });
@@ -838,21 +859,22 @@ function renderTransport(tl) {
   const s = state.settings; const bpm = curSong().bpm;
   const selPl = ui.sel ? tl.placements.find(p => p.uid === ui.sel) : null;
   return `<div class="transport ${metro.playing ? 'is-playing' : ''}">
-    <button class="play ${metro.playing ? 'on' : ''}" data-a="m-play" title="Play / stop (Space)">${metro.playing ? '■ Stop' : (selPl ? `▶ Play from #${selPl.idx + 1}` : '▶ Play')}</button>
-    <button class="countin ${countInActive() ? 'on' : ''}" data-a="m-count" title="Count-in (C): tap 5, 6, 7, 8, 1 on the beat. The taps set the tempo and playback starts on the 1${selPl ? ` of pattern #${selPl.idx + 1}'s 8-count` : ''}. Pause over 2 s = start over, Esc = cancel."><span class="ci-lbl">Count-in</span>${COUNT_IN_TAPS.map((n, i) => `<span data-i="${i}" class="${i < ci.taps.length - 1 ? 'done' : i === ci.taps.length - 1 ? 'cur' : ''}">${n}</span>`).join('')}</button>
+    <button class="play ${metro.playing ? 'on' : ''}" data-a="m-play" title="Play / stop (Space)" aria-label="Play or stop">${metro.playing ? '■ Stop' : (selPl ? `▶ Play from #${selPl.idx + 1}` : '▶ Play')}</button>
+    <button class="countin ${countInActive() ? 'on' : ''}" data-a="m-count" title="Count-in (C): tap 5, 6, 7, 8, 1 on the beat. The taps set the tempo and playback starts on the 1${selPl ? ` of pattern #${selPl.idx + 1}'s 8-count` : ''}. Pause over 2 s = start over, Esc = cancel." aria-label="Count-in"><span class="ci-lbl">Count-in</span>${COUNT_IN_TAPS.map((n, i) => `<span data-i="${i}" class="${i < ci.taps.length - 1 ? 'done' : i === ci.taps.length - 1 ? 'cur' : ''}">${n}</span>`).join('')}</button>
     <div class="tgroup" title="This song's tempo">
-      <button class="sm" data-a="m-bpm-step" data-v="-1" title="-1 BPM">−</button>
+      <button class="sm" data-a="m-bpm-step" data-v="-1" title="-1 BPM" aria-label="Decrease tempo by 1 BPM">−</button>
       <input type="range" id="mBpmRange" min="40" max="220" value="${bpm}" data-a="m-bpm-range" aria-label="Tempo">
-      <button class="sm" data-a="m-bpm-step" data-v="1" title="+1 BPM">+</button>
-      <input type="number" id="mBpmNum" min="40" max="220" value="${bpm}" data-a="m-bpm" aria-label="BPM"><span class="small muted">BPM</span>
+      <button class="sm" data-a="m-bpm-step" data-v="1" title="+1 BPM" aria-label="Increase tempo by 1 BPM">+</button>
+      <input type="number" id="mBpmNum" min="40" max="220" value="${bpm}" data-a="m-bpm" aria-label="BPM"><span class="lbl-bpm small muted">BPM</span>
       <button class="sm" data-a="m-tap" title="Tap the beat to set this song's tempo">Tap</button>
     </div>
-    <div class="tgroup">
+    <button class="sm opt-toggle ${ui.opts ? 'on' : ''}" data-a="m-opts" title="Metronome options" aria-label="Metronome options" aria-expanded="${ui.opts ? 'true' : 'false'}">⚙${ui.opts ? '▴' : '▾'}</button>
+    <div class="tgroup opts ${ui.opts ? 'open' : ''}">
       <label class="chk small"><input type="checkbox" data-a="m-loop" ${s.loop ? 'checked' : ''}>Loop</label>
       <label class="chk small"><input type="checkbox" data-a="m-follow" ${s.follow ? 'checked' : ''}>Follow</label>
       <label class="chk small" title="Extra click sound on every pattern hit point"><input type="checkbox" data-a="m-hit" ${s.hitSound ? 'checked' : ''}>Hit sound</label>
       <label class="chk small" title="Slightly higher click on 5s"><input type="checkbox" data-a="m-five" ${s.accentFives ? 'checked' : ''}>Accent 5s</label>
-      <label class="chk small" title="Volume">🔊<input type="range" min="0" max="1" step="0.05" value="${s.volume}" data-a="m-vol" style="width:80px"></label>
+      <label class="chk small" title="Volume">🔊<input type="range" min="0" max="1" step="0.05" value="${s.volume}" data-a="m-vol" style="width:80px" aria-label="Volume"></label>
     </div>
     <div class="mpos" id="mPos"></div>
     ${metro.playing ? '<span class="small muted seekhint">Click a beat to jump</span>' : ''}
@@ -1014,6 +1036,7 @@ function importPayload(d, mode) {
       const choreo = nd.choreographies[0];
       if (state.choreographies.some(c => c.id === choreo.id)) choreo.id = uid();
       state.choreographies.push(choreo); state.currentChoreo = choreo.id; ui.sel = null;
+      if (isNarrow()) ui.tab = 'timeline';
       return `Imported choreography "${choreo.name}"` + (added ? ` (+${added} pattern${added === 1 ? '' : 's'})` : '');
     }
     if (!nd.songs.length) { toast('No song structure in that file'); return null; }
@@ -1060,7 +1083,11 @@ document.addEventListener('click', ev => {
   if (a !== 'choreo-fill' && ui.fillArm) { ui.fillArm = false; render(); }
   if (a !== 'choreo-clear' && ui.choreoClearArm) { ui.choreoClearArm = false; render(); }
   switch (a) {
-    case 'tab': ui.tab = el.dataset.v; render(); break;
+    case 'tab': {
+      const was = ui.tab; ui.tab = el.dataset.v;
+      render();
+      if (was !== ui.tab && isNarrow()) window.scrollTo(0, 0);
+      break; }
     case 'add': choreo.items.push({ uid: uid(), pid: el.dataset.id, rg: false, ext: 0 }); changed(); break;
     case 'pat-new': openPatternEditor(null); break;
     case 'pat-dup': {
@@ -1077,6 +1104,13 @@ document.addEventListener('click', ev => {
       break; }
     case 'pat-lib-exp': exportPayload('Export pattern library', 'wcs-patterns.json', patternLibraryBundle()); break;
     case 'it-sel': { const u = el.dataset.uid; ui.sel = ui.sel === u ? null : u; render(); break; }
+    case 'it-left': case 'it-right': {
+      const [q, i] = findItem(el.dataset.uid);
+      const j = a === 'it-left' ? i - 1 : i + 1;
+      if (j < 0 || j >= q.items.length) break;
+      [q.items[i], q.items[j]] = [q.items[j], q.items[i]];
+      changed(); break; }
+    case 'm-opts': ui.opts = !ui.opts; render(); break;
     case 'it-rg': { const [q, i] = findItem(el.dataset.uid); q.items[i].rg = !q.items[i].rg; changed(); break; }
     case 'it-ext': { const [q, i] = findItem(el.dataset.uid); const it = q.items[i]; it.ext = it.ext >= 8 ? 0 : it.ext + 2; changed(); break; }
     case 'it-dup': { const [q, i] = findItem(el.dataset.uid); q.items.splice(i + 1, 0, Object.assign({}, q.items[i], { uid: uid() })); changed(); break; }
@@ -1087,7 +1121,7 @@ document.addEventListener('click', ev => {
       const plan = planChoreography(state.patterns, curSong().sections, choreo.start);
       if (!plan.items.length) { toast('Add patterns to the library first'); render(); break; }
       choreo.items = plan.items.map(it => ({ uid: uid(), pid: it.pid, rg: it.rg, ext: it.ext }));
-      ui.sel = null; changed();
+      ui.sel = null; if (isNarrow()) ui.tab = 'timeline'; changed();
       toast(plan.phrasesTotal
         ? `Filled: ${plan.phrasesHit}/${plan.phrasesTotal} phrase changes, ${plan.small1sHit}/${plan.small1sTotal} small 1s`
         : 'Choreography filled');
@@ -1254,6 +1288,18 @@ function bindDnD() {
   }
 }
 window.addEventListener('resize', updateViewportMetrics);
+// Crossing the narrow breakpoint changes the available destinations: 'timeline' only exists
+// while the layout is collapsed. Re-render so the sidebar/tab bar follow.
+const narrowMq = window.matchMedia ? window.matchMedia(NARROW_MQ) : null;
+function onNarrowChange() {
+  if (narrowMq && !narrowMq.matches && ui.tab === 'timeline') ui.tab = 'patterns';
+  render();
+  updateViewportMetrics();
+}
+if (narrowMq) {
+  if (narrowMq.addEventListener) narrowMq.addEventListener('change', onNarrowChange);
+  else if (narrowMq.addListener) narrowMq.addListener(onNarrowChange);
+}
 window.addEventListener('beforeunload', e => { if (ui.dirty && !storage) { e.preventDefault(); e.returnValue = ''; } });
 
 render();
