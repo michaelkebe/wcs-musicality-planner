@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The page no longer grows wider than a phone screen when a pattern, choreography, song or section
+  has a long name. Long names wrap (or truncate in the grid and cards) instead of widening the layout.
+
 ## [2.2.0] - 2026-12-13
 
 ### Added

@@ -39,8 +39,14 @@ header .libgroup button.armed{background:#8a2335;border-color:#b23a50}
   header .libgroup select{flex:1;min-width:0;max-width:none}
   header .libgroup button{padding:6px 8px;font-size:15px}
 }
-.layout{display:grid;grid-template-columns:320px 1fr;gap:var(--layout-pad);padding:var(--layout-pad);align-items:start}
-@media (max-width:900px){.layout{grid-template-columns:1fr}}
+/* minmax(0,1fr) / min-width:0 let the columns shrink below their content's min-content
+   width; without it a long, unbreakable pattern name widens the whole page on phones. */
+.layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:var(--layout-pad);padding:var(--layout-pad);align-items:start}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+main{min-width:0}
+/* Long, unbreakable user text (pattern, song, section or choreography names) wraps instead of
+   widening the page. `anywhere` also lowers the min-content width so tables can shrink. */
+.choreobar,.songname,.sec-h,.stat .v,table.hits th,table.hits td{overflow-wrap:anywhere}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
 .panel h2{font-size:14px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
 .panel h2 button{flex:none;white-space:nowrap}
