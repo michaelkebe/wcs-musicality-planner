@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-13
+
 ### Added
 
 - On phones and narrow tablets the app switches between the library and the timeline with a tab bar instead of stacking them, and choreography cards get move-left/move-right buttons (drag & drop does not work on touch screens).
