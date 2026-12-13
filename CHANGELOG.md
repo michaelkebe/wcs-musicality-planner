@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-13
+
 ### Fixed
 
 - On phones, switching between the views (Timeline, Patterns, Song, Help) now scrolls to the Views
