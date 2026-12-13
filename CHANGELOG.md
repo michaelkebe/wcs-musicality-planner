@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A theme switch in the top bar: **System** follows your device, **Light** and **Dark** pin one theme.
+  The choice is remembered on this device only and is not part of exported files.
+- Dark mode now also covers the count-in control, its big count numbers and the player bar, and the
+  phone's browser bar follows the effective theme.
+
 ## [2.2.2] - 2026-12-13
 
 ### Fixed

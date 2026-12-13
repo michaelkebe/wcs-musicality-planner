@@ -11,6 +11,7 @@ Plan **West Coast Swing** pattern choreographies and see which hit points land o
 - Timeline grid (one row = one 8-count); a potential hit point that lands on a phrase change or small 1 gets a gold corner ribbon (PC / 1) that flashes when the metronome plays it; up beats (even) lightly shaded, down beats (odd) plain
 - **Metronome** with a moving playhead in the grid: higher pitch on every 1 (highest on phrase changes), tap tempo, loop, follow, optional hit-point sound. **Space** plays and stops it.
 - Phone layout: a Timeline / Patterns / Song / Help tab bar switches between the library and the timeline, controls are touch-sized, and the metronome bar collapses its rarer options behind one button.
+- Light / Dark / System theme: follow your device or pin one theme. The choice is remembered on this device and is not part of exported files.
 - Autosave in the browser, plus JSON import/export (everything, or one pattern, song structure or choreography at a time)
 
 Zero runtime dependencies, zero npm dependencies. Plain HTML/CSS/JS.

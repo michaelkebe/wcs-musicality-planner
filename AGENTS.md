@@ -28,8 +28,8 @@ and match the surrounding style.
 ## Layout
 
 ```
-src/index.html     Shell: #app, #modal-root, <script id="embedded-data">, links styles.css/logic.js/app.js
-src/styles.css     All styles (CSS variables at :root)
+src/index.html     Shell: #app, #modal-root, <script id="embedded-data">, theme no-flash script, links styles.css/logic.js/app.js
+src/styles.css     All styles (CSS variables at :root, light + dark palettes)
 src/logic.js       PURE timing logic, shared by the browser and Node tests (no DOM!)
 src/app.js         State, rendering, events, import/export, persistence
 scripts/build.mjs  Inlines CSS + JS into one HTML file and stamps the version
@@ -175,6 +175,24 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
   right after a press, so nothing fires twice. Touch browsers only allow audio after a release, so
   `unlockAudio()` resumes a suspended `AudioContext` on `pointerup`/`touchend`/click. Keep both parts.
 
+### Theme (light / dark / system)
+
+- `data-theme="system" | "light" | "dark"` on `<html>`. **System** follows `prefers-color-scheme`
+  live (CSS does the colors; JS only keeps the `theme-color` meta in step with OS changes).
+- The choice is a **per-device preference**, not app state: it lives in its own localStorage key
+  (`wcs-musicality-planner:theme:v1`, `THEME_KEY`) and is never written into `state`, exported or
+  imported. Don't move it into `state.settings`.
+- A small inline script in `index.html` applies the stored value before the first paint, so a dark
+  user never sees a light flash; `applyTheme()` in `app.js` repeats it on load and on every change.
+  Keep the key and the two background colors in sync in both places.
+- The dark palette is written out twice in `styles.css` (`:root[data-theme="dark"]` and
+  `:root[data-theme="system"]` inside the media query) instead of `light-dark()`, for older phone
+  browsers. Add new tokens to both dark blocks and to the light `:root`.
+- The control is the segmented `System · Light · Dark` in the header (`.themebar`; icons only on
+  phones, on its own right-aligned row below 640px). Pattern colors, the navy header, the gold hit
+  ribbon and the danger red stay identical in both themes on purpose; the old `#1d2330` accents now
+  use `--solid` / `--hover-line` so they stay visible on dark.
+
 ### Persisted state shape (also the Import/Export JSON format)
 
 ```js
@@ -279,6 +297,8 @@ Don't bump `version`, commit release metadata or create tags unless the maintain
   `dist/index.html` and check: metronome play/stop/Space, click-to-seek while playing, playhead and follow, tempo changes while playing,
   add/reorder/delete patterns, R&G/Ext toggles, song sections, pattern editor,
   export → import round trip, reload (autosave), and a legacy "Save app + data" file still opens with its data.
+  For theme changes, check System on a light and on a dark OS, a pinned Light/Dark on the opposite OS, the
+  count-in and player bar in dark mode, and the phone header at 390px wide (the title must not be clipped).
 
 ## Conventions & guardrails
 
