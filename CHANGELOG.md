@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-13
+
 ### Added
 
 - Every song section can be given a free name (intro, verse, chorus, break, …). Unnamed sections are labelled Phrase 1, Phrase 2, … automatically.
