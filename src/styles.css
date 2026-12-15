@@ -82,7 +82,11 @@ header h1 span{color:#ffd166}
 header h1 small a{color:inherit;text-decoration:none;border-bottom:1px dotted currentColor}
 header h1 small a:hover{color:#ffd166}
 header .grow{flex:1}
-header .topactions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:auto}
+header .menuwrap{position:relative;display:inline-flex}
+header .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;display:flex;flex-direction:column;gap:4px;min-width:190px;padding:6px;background:#252c3d;border:1px solid #3b455c;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+header .menu button{text-align:left;white-space:nowrap;padding:7px 10px}
+header .menu button.danger{color:#ffb3bd}
+header .menu button.danger:hover{background:#8a2335;border-color:#b23a50;color:#fff}
 header button{background:#2c3446;border-color:#3b455c;color:#fff}
 header button:hover{background:#38415a}
 header select,header input{background:#2c3446;border-color:#3b455c;color:#fff}
@@ -99,9 +103,6 @@ header .libgroup button.armed{background:#8a2335;border-color:#b23a50}
 .themebar button.on{background:#ffd166;border-color:#ffd166;color:#1d2330}
 .themebar button.on:hover{background:#ffd166;color:#1d2330}
 .themebar .t-ico{font-size:13px;line-height:1}
-/* Report button: labelled on desktop, a glyph beside the theme control on phones. */
-header .reportbtn{display:inline-flex;align-items:center;gap:5px}
-.reportbtn .r-ico{font-size:13px;line-height:1}
 @media (max-width:640px){
   header{padding:8px 10px;gap:8px}
   header h1{width:100%;margin:0}
@@ -375,14 +376,12 @@ header{padding-left:calc(16px + env(safe-area-inset-left,0px));padding-right:cal
   header{padding:8px 10px;padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px));gap:6px}
   header h1{width:auto;flex:1;min-width:0;margin:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;order:1}
   header h1 .h1-tail,header h1 .ver,header .grow{display:none}
-  header .topactions{flex-wrap:nowrap;gap:6px;margin-left:0;order:2}
-  header .topactions button{min-height:32px;padding:4px 8px;font-size:12px}
+  header .menuwrap{order:4}
+  header .menubtn{display:inline-flex;align-items:center;min-width:32px;min-height:34px;padding:5px 8px;justify-content:center;font-size:15px}
   /* Theme switch keeps only its icons, on its own right-aligned row, so the title keeps its room. */
   .themebar{order:4;margin-left:auto;padding:1px;gap:1px}
   .themebar button{min-width:32px;min-height:34px;padding:5px 6px;justify-content:center}
   .themebar .t-lbl{display:none}
-  header .reportbtn{order:4;min-width:32px;min-height:34px;padding:5px 7px;justify-content:center}
-  .reportbtn .r-lbl{display:none}
   header .libgroup{flex:1 1 100%;min-width:0;padding:2px 3px 2px 8px;order:3}
   header .libgroup .lbl{font-size:9px;margin-right:1px}
   header .libgroup select{flex:1;min-width:0;max-width:none}

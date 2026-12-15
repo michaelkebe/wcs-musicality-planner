@@ -127,6 +127,9 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
   tab on a narrow screen is Timeline. The header is static (scrolls away) below 900px, while `.mnav` sticks
   to the top. Choreography chips get ←/→ move buttons (`it-left` / `it-right`) where drag & drop is not
   available. `ui.opts` opens the metronome options group on phones.
+- **Header burger menu**: Import, Export all, Report a bug and Reset live in `.menuwrap` / `.menu`, toggled by
+  `data-a="menu"` (`ui.menu`); Report a bug is the last item. Outside clicks and Esc close it; the reset
+  arm keeps it open for the second click.
 - **Event delegation**: one `click` and one `change` listener on `document`. Interactive elements carry
   `data-a="<action>"` (plus `data-id`, `data-uid`, `data-i`, `data-v`). To add a feature, add markup with a new
   `data-a` and a `case` in the `switch`. Don't attach listeners inside render functions, except for drag & drop
@@ -255,8 +258,8 @@ Besides the everything file (`wcs-musicality.json`), each item can be saved on i
 
 ### Bug reports & feature requests
 
-- Entry points: the header `.reportbtn` (bug glyph on phones, “Report a bug” on wider screens;
-  opens with Bug preselected) and the Help tab buttons for Bug / Feature request.
+- Entry points: the header burger menu's “Report a bug” item (opens with Bug preselected) and
+  the Help tab buttons for Bug / Feature request.
 - The dialog works on a draft in `ui.report` (kept for the session, cleared after opening GitHub
   or on reload). Closing via Esc / overlay / × must call `syncReportFields()` first so typed
   text and checkbox choices survive. Switching type swaps the description template only while

@@ -219,7 +219,7 @@ function normalize(d) {
 function clampBpm(v) { return Math.max(40, Math.min(220, Math.round(+v || 100))); }
 
 let state = loadInitial();
-let ui = { tab: isNarrow() ? 'timeline' : 'patterns', opts: false, sel: null, dragUid: null, dirty: false, delChoreoArm: false, delSongArm: false, resetArm: false, choreoClearArm: false, fillArm: false, report: null };
+let ui = { tab: isNarrow() ? 'timeline' : 'patterns', opts: false, menu: false, sel: null, dragUid: null, dirty: false, delChoreoArm: false, delSongArm: false, resetArm: false, choreoClearArm: false, fillArm: false, report: null };
 const patMap = () => Object.fromEntries(state.patterns.map(p => [p.id, p]));
 const curChoreo = () => state.choreographies.find(c => c.id === state.currentChoreo);
 const curSong = () => state.songs.find(s => s.id === state.currentSong) || state.songs[0];
@@ -330,11 +330,14 @@ function render() {
     </span>
     <span class="grow"></span>
     <span class="themebar" role="group" aria-label="Theme">${THEMES.map(t => `<button data-a="theme" data-v="${t}" class="${theme === t ? 'on' : ''}" title="${t === 'system' ? 'Follow the device theme' : THEME_LABEL[t] + ' theme'}" aria-label="${THEME_LABEL[t]} theme" aria-pressed="${theme === t}"><span class="t-ico" aria-hidden="true">${THEME_ICON[t]}</span><span class="t-lbl">${THEME_LABEL[t]}</span></button>`).join('')}</span>
-    <button class="reportbtn" data-a="report-bug" title="Report a bug on GitHub" aria-label="Report a bug"><span class="r-ico" aria-hidden="true">🐞</span><span class="r-lbl">Report a bug</span></button>
-    <span class="topactions">
-      <button data-a="reset" title="Restore the default patterns, songs and choreographies">${ui.resetArm ? 'Click again to reset' : 'Reset'}</button>
-      <button data-a="import">Import</button>
-      <button data-a="export" title="Download everything as one JSON file">Export all${ui.dirty ? ' •' : ''}</button>
+    <span class="menuwrap">
+      <button class="menubtn" data-a="menu" title="Menu" aria-label="Menu" aria-haspopup="true" aria-expanded="${ui.menu}">☰</button>
+      ${ui.menu ? `<div class="menu" role="menu">
+        <button role="menuitem" data-a="import">Import…</button>
+        <button role="menuitem" data-a="export" title="Download everything as one JSON file">Export all${ui.dirty ? ' •' : ''}</button>
+        <button role="menuitem" class="danger" data-a="reset" title="Restore the default patterns, songs and choreographies">${ui.resetArm ? 'Click again to reset' : 'Reset'}</button>
+        <button role="menuitem" data-a="report-bug" title="Report a bug on GitHub">🐞 Report a bug</button>
+      </div>` : ''}
     </span>
   </header>
   <nav class="mnav" aria-label="View">
@@ -1239,7 +1242,9 @@ function findItem(u) { const c = curChoreo(); const i = c.items.findIndex(x => x
 document.addEventListener('click', ev => {
   // Clicks on beats while playing (or right after a seek) only seek; they don't select patterns.
   if (ev.target.closest('.cell[data-g]') && (metro.playing || performance.now() - lastSeek < 800)) return;
-  const el = ev.target.closest('[data-a]'); if (!el) return;
+  const el = ev.target.closest('[data-a]');
+  if (ui.menu && !ev.target.closest('.menuwrap')) { ui.menu = false; render(); }
+  if (!el) return;
   const a = el.dataset.a; const choreo = curChoreo();
   if (a !== 'choreo-del' && ui.delChoreoArm) { ui.delChoreoArm = false; }
   if (a !== 'song-del' && ui.delSongArm) { ui.delSongArm = false; }
@@ -1338,7 +1343,7 @@ document.addEventListener('click', ev => {
     case 'song-exp': exportPayload('Export song structure', `wcs-song-${slug(curSong().name)}.json`, songBundle(curSong())); break;
     case 'reset':
       if (!ui.resetArm) { ui.resetArm = true; render(); break; }
-      ui.resetArm = false; state = defaultState(); ui.sel = null; ui.songRenaming = false; ui.choreoRenaming = false; changed(); toast('Reset to defaults'); break;
+      ui.resetArm = false; ui.menu = false; state = defaultState(); ui.sel = null; ui.songRenaming = false; ui.choreoRenaming = false; changed(); toast('Reset to defaults'); break;
     case 'm-play': case 'm-tap': case 'm-count':
       // Pointer presses are handled on pointerdown (see PRESS_ACTIONS). Only keyboard
       // activation (Enter/Space on the focused button, ev.detail === 0) gets here.
@@ -1347,9 +1352,10 @@ document.addEventListener('click', ev => {
       if (a === 'm-play') metroToggle(); else if (a === 'm-count') metroCountIn(); else tapTempo();
       break;
     case 'm-bpm-step': setBpm(curSong().bpm + (+el.dataset.v)); break;
-    case 'import': openImport(); break;
-    case 'export': openExport(); break;
-    case 'report-bug': openReport('bug'); break;
+    case 'menu': ui.menu = !ui.menu; render(); break;
+    case 'import': ui.menu = false; render(); openImport(); break;
+    case 'export': ui.menu = false; render(); openExport(); break;
+    case 'report-bug': ui.menu = false; render(); openReport('bug'); break;
     case 'report-feature': openReport('feature'); break;
     case 'rep-type':
       syncReportFields();
@@ -1468,7 +1474,10 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => { if (ev.target.dataset && ev.target.dataset.a === 'm-bpm-range') { setBpm(ev.target.value); } });
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && ev.target.id === 'songRenameInp') { ui.songRenaming = false; render(); return; }
-  if (ev.key === 'Escape') { syncReportFields(); closeModal(); if (countInActive()) resetCountIn(false); }
+  if (ev.key === 'Escape') {
+    if (ui.menu) { ui.menu = false; render(); }
+    syncReportFields(); closeModal(); if (countInActive()) resetCountIn(false);
+  }
   if ((ev.code === 'Space' || ev.key === ' ') && !ev.target.closest('input, textarea, select, button, [contenteditable]') && !document.querySelector('#modal-root .ov')) {
     ev.preventDefault(); metroToggle();
   }
