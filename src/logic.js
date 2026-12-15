@@ -319,6 +319,51 @@ function seekTarget(range, g) {
   return g;
 }
 
+/* Bug reports / feature requests. These build the same title, markdown body and
+   pre-filled GitHub issue URL the app uses; no network access happens here. */
+const ISSUE_REPO = 'michaelkebe/wcs-musicality-planner';
+const ISSUE_URL_MAX = 7500; // leave room under GitHub's ~8 KB URL limit
+
+function issueLabel(type) {
+  return type === 'feature' ? 'enhancement' : 'bug';
+}
+function issueTemplate(type) {
+  return type === 'feature'
+    ? 'What would you like:\n\n\nWhy it helps:\n'
+    : 'What happened:\n\n\nWhat I expected:\n\n\nSteps to reproduce:\n';
+}
+function issueNewUrl(repo) {
+  return `https://github.com/${repo || ISSUE_REPO}/issues/new`;
+}
+// opts: { repo, type: 'bug'|'feature', title, description, env, includeEnv,
+//         context, includeContext, backup, includeBackup, maxUrlLength }
+function buildIssueReport(opts) {
+  const o = opts || {};
+  const repo = o.repo || ISSUE_REPO;
+  const type = o.type === 'feature' ? 'feature' : 'bug';
+  const title = String(o.title == null ? '' : o.title).trim();
+  const desc = String(o.description == null ? '' : o.description).trim();
+  const parts = [];
+  if (desc) parts.push(desc);
+  const diag = [];
+  const env = String(o.env == null ? '' : o.env).trim();
+  if (o.includeEnv && env) diag.push('### Environment\n' + env);
+  const ctx = String(o.context == null ? '' : o.context).trim();
+  if (o.includeContext && ctx) diag.push('### Current song, choreography & settings\n' + ctx);
+  const backup = String(o.backup == null ? '' : o.backup).trim();
+  if (o.includeBackup && backup) diag.push('<details><summary>App data backup (JSON)</summary>\n\n```json\n' + backup + '\n```\n\n</details>');
+  if (diag.length) parts.push('---\n\n' + diag.join('\n\n'));
+  const body = parts.join('\n\n');
+  const label = issueLabel(type);
+  const url = `${issueNewUrl(repo)}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}&labels=${encodeURIComponent(label)}`;
+  const fallbackParams = [];
+  if (title) fallbackParams.push('title=' + encodeURIComponent(title));
+  fallbackParams.push('labels=' + encodeURIComponent(label));
+  const fallbackUrl = `${issueNewUrl(repo)}?${fallbackParams.join('&')}`;
+  const max = o.maxUrlLength == null ? ISSUE_URL_MAX : o.maxUrlLength;
+  return { type, label, title, body, copyText: title + '\n\n' + body, url, fallbackUrl, tooLong: url.length > max };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { autoSectionNames, buildMusic, computeTimeline, planChoreography, targetOf, beatFeel, clickKind, displayEnd, playRange, seekTarget, COUNT_IN_TAPS, COUNT_IN_TIMEOUT_MS, COUNT_IN_MIN_GAP_MS, countInBpm, countInTarget };
+  module.exports = { autoSectionNames, buildMusic, computeTimeline, planChoreography, targetOf, beatFeel, clickKind, displayEnd, playRange, seekTarget, COUNT_IN_TAPS, COUNT_IN_TIMEOUT_MS, COUNT_IN_MIN_GAP_MS, countInBpm, countInTarget, ISSUE_REPO, ISSUE_URL_MAX, issueLabel, issueTemplate, issueNewUrl, buildIssueReport };
 }

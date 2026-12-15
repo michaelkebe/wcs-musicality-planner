@@ -12,6 +12,7 @@ Plan **West Coast Swing** pattern choreographies and see which hit points land o
 - **Metronome** with a moving playhead in the grid: higher pitch on every 1 (highest on phrase changes), tap tempo, loop, follow, optional hit-point sound. **Space** plays and stops it.
 - Phone layout: a Timeline / Patterns / Song / Help tab bar switches between the library and the timeline, controls are touch-sized, and the metronome bar collapses its rarer options behind one button.
 - Light / Dark / System theme: follow your device or pin one theme. The choice is remembered on this device and is not part of exported files.
+- Report a bug or request a feature from the app (header bug button or Help tab): it opens a pre-filled GitHub issue in a new tab, with optional environment details, current song/choreography context or a full data backup
 - Autosave in the browser, plus JSON import/export (everything, or one pattern, song structure or choreography at a time)
 
 Zero runtime dependencies, zero npm dependencies. Plain HTML/CSS/JS.

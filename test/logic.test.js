@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildMusic, computeTimeline, planChoreography, targetOf, autoSectionNames } = require('../src/logic.js');
+const { ISSUE_REPO, ISSUE_URL_MAX, issueLabel, issueTemplate, issueNewUrl, buildIssueReport } = require('../src/logic.js');
 
 const PM = {
   six:   { len: 6, hits: [3] },
@@ -255,4 +256,67 @@ test('play range extends past the song when the choreography is longer', () => {
   const tl = computeTimeline(choreo, PM);
   const m = buildMusic(song, tl.endG);
   assert.equal(playRange('song', m, tl, choreo, 32).end, 64);
+});
+
+test('issue labels and templates: bug vs feature', () => {
+  assert.equal(issueLabel('bug'), 'bug');
+  assert.equal(issueLabel('feature'), 'enhancement');
+  assert.match(issueTemplate('bug'), /What happened:/);
+  assert.match(issueTemplate('bug'), /What I expected:/);
+  assert.match(issueTemplate('bug'), /Steps to reproduce:/);
+  assert.match(issueTemplate('feature'), /What would you like:/);
+  assert.match(issueTemplate('feature'), /Why it helps:/);
+  assert.notEqual(issueTemplate('bug'), issueTemplate('feature'));
+});
+
+test('issue report builds a pre-filled GitHub URL and copy text', () => {
+  const rep = buildIssueReport({
+    type: 'bug', title: '  Beat is off  ', description: 'What happened:\n\nWrong beat',
+    env: '- App version: v1.0.0', includeEnv: true,
+    context: '- Song: Demo', includeContext: true,
+    backup: '{"version":4}', includeBackup: true
+  });
+  assert.equal(rep.label, 'bug');
+  assert.equal(rep.title, 'Beat is off');
+  assert.ok(rep.url.startsWith(issueNewUrl(ISSUE_REPO) + '?'));
+  assert.ok(rep.url.includes('title=Beat%20is%20off'));
+  assert.ok(rep.url.includes('labels=bug'));
+  assert.ok(rep.url.includes(encodeURIComponent('### Environment')));
+  assert.ok(rep.body.includes('### Environment\n- App version: v1.0.0'));
+  assert.ok(rep.body.includes('### Current song, choreography & settings\n- Song: Demo'));
+  assert.ok(rep.body.includes('<summary>App data backup (JSON)</summary>'));
+  assert.ok(rep.body.includes('```json\n{"version":4}\n```'));
+  assert.equal(rep.copyText, rep.title + '\n\n' + rep.body);
+  assert.equal(rep.tooLong, false);
+});
+
+test('issue report omits unchecked diagnostics and encodes feature label', () => {
+  const rep = buildIssueReport({
+    type: 'feature', title: 'Add X', description: 'What would you like:\n\nX',
+    env: '- App version: v1', includeEnv: true,
+    context: '- Song: Demo', includeContext: false,
+    backup: '{}', includeBackup: false
+  });
+  assert.equal(rep.label, 'enhancement');
+  assert.ok(rep.url.includes('labels=enhancement'));
+  assert.equal(rep.body.includes('### Environment'), true);
+  assert.equal(rep.body.includes('Current song'), false);
+  assert.equal(rep.body.includes('App data backup'), false);
+  assert.equal(rep.body, 'What would you like:\n\nX\n\n---\n\n### Environment\n- App version: v1');
+});
+
+test('issue report flags URLs over the length limit without truncating the data', () => {
+  const backup = 'x'.repeat(9000);
+  const rep = buildIssueReport({ type: 'bug', title: 'Big', description: 'desc', backup, includeBackup: true });
+  assert.equal(rep.tooLong, true);
+  assert.ok(rep.url.length > ISSUE_URL_MAX);
+  assert.ok(rep.copyText.includes(backup));
+  assert.ok(rep.fallbackUrl.startsWith(issueNewUrl(ISSUE_REPO) + '?'));
+  assert.ok(rep.fallbackUrl.includes('title=Big'));
+  assert.ok(rep.fallbackUrl.includes('labels=bug'));
+  assert.equal(rep.fallbackUrl.includes('body='), false);
+  assert.equal(rep.fallbackUrl.length < 200, true);
+  const short = buildIssueReport({ type: 'bug', title: 'Small', description: 'desc', backup: '{}', includeBackup: true, maxUrlLength: 10000 });
+  assert.equal(short.tooLong, false);
+  assert.ok(issueNewUrl('u/r').endsWith('/u/r/issues/new'));
 });

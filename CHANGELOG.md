@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Report a bug or request a feature from the app: the bug button in the header (a 🐞 icon on
+  phones) and the buttons in the Help tab open a dialog that builds a pre-filled GitHub issue.
+  You can include environment details, the current song/choreography names and settings, or a full
+  data backup; **Open GitHub issue** opens the pre-filled issue in a new tab and **Copy report**
+  copies it for manual filing. If the report is too long to fit in a link, it is copied instead.
+  The app itself still makes no network requests.
+
 ## [2.3.1] - 2026-12-13
 
 ### Fixed

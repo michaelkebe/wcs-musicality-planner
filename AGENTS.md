@@ -92,6 +92,13 @@ COUNT_IN_TAPS                   -> [5, 6, 7, 8, 1]   (+ COUNT_IN_TIMEOUT_MS 2000
 countInBpm(times)               -> BPM from tap timestamps (ms), (last - first) / (n - 1); not clamped
 countInTarget(music, g)         -> the 1 of the 8-count containing g (where play starts after a count-in)
 seekTarget(range, g)            -> g or null (where a click on a beat may jump during playback)
+ISSUE_REPO, ISSUE_URL_MAX       -> 'michaelkebe/wcs-musicality-planner', 7500
+issueLabel(type)                -> 'bug' | 'enhancement'
+issueTemplate(type)             -> editable description headings ('bug' | 'feature')
+issueNewUrl(repo?)              -> plain GitHub new-issue URL
+buildIssueReport(opts)          -> { type, label, title, body, copyText, url, fallbackUrl, tooLong }
+                                (opts: repo, type, title, description, env/includeEnv,
+                                 context/includeContext, backup/includeBackup, maxUrlLength)
 ```
 
 `logic.js` is loaded with a plain `<script>` tag (functions become globals) **and** `require`d by the tests via
@@ -246,6 +253,27 @@ Besides the everything file (`wcs-musicality.json`), each item can be saved on i
 - Exports open the shared `exportPayload()` preview modal (download or copy), and `ui.exp` holds the
   filename/payload for the download button.
 
+### Bug reports & feature requests
+
+- Entry points: the header `.reportbtn` (bug glyph on phones, “Report a bug” on wider screens;
+  opens with Bug preselected) and the Help tab buttons for Bug / Feature request.
+- The dialog works on a draft in `ui.report` (kept for the session, cleared after opening GitHub
+  or on reload). Closing via Esc / overlay / × must call `syncReportFields()` first so typed
+  text and checkbox choices survive. Switching type swaps the description template only while
+  the description is still untouched.
+- Diagnostics are opt-in checkboxes: Environment (on by default), current song/choreography
+  names and settings, full data backup (`exportJSON()`). Title is required (inline error).
+- `buildIssueReport()` in `logic.js` builds the markdown body, labels (`bug` / `enhancement`),
+  copy text (title + blank line + body) and the pre-filled `issues/new` URL with `title`, `body`,
+  `labels`. URLs over `ISSUE_URL_MAX` (~7500 chars) are never truncated or opened; the report is
+  copied to the clipboard instead and a new-issue link is shown with the title and label
+  pre-filled (`fallbackUrl`, without the body).
+- Clipboard: `navigator.clipboard.writeText` with a hidden-textarea `execCommand('copy')`
+  fallback (the app also works from `file://`).
+- The GitHub link is opened with an `<a target="_blank" rel="noopener">` click only after the
+  user presses **Open GitHub issue**. This is the documented exception to “no network calls”:
+  the app itself makes no requests.
+
 ### Persistence & loading order (`loadInitial`)
 
 1. JSON inside `<script id="embedded-data">` (legacy offline copies from the removed "Save app + data"
@@ -308,7 +336,10 @@ Don't bump `version`, commit release metadata or create tags unless the maintain
   *Rock & Go (R&G)*, *extension (Ext)*, *8-count*, *anchor*.
 - Keep the app accessible on phones (layout collapses at 900px, see the narrow-layout note above). Test
   narrow widths and, when touching the transport, both the stopped and playing/Options-open heights.
-- No tracking, analytics or network calls.
+- No tracking, analytics or network calls. The one exception is user-initiated: the bug-report
+  dialog opens a pre-filled GitHub issue URL (or the plain new-issue page) in a new tab when the
+  user clicks **Open GitHub issue**; the app itself makes no requests (no fetch/XHR, no external
+  scripts, fonts or other runtime resources).
 - Small focused commits with clear messages. Update `README.md` (user-facing) and this file (architecture,
   conventions) when you change behavior or structure. User-facing changes get a line under
   `## [Unreleased]` in `CHANGELOG.md` (the release script dates that section).

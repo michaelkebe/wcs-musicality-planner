@@ -219,7 +219,7 @@ function normalize(d) {
 function clampBpm(v) { return Math.max(40, Math.min(220, Math.round(+v || 100))); }
 
 let state = loadInitial();
-let ui = { tab: isNarrow() ? 'timeline' : 'patterns', opts: false, sel: null, dragUid: null, dirty: false, delChoreoArm: false, delSongArm: false, resetArm: false, choreoClearArm: false, fillArm: false };
+let ui = { tab: isNarrow() ? 'timeline' : 'patterns', opts: false, sel: null, dragUid: null, dirty: false, delChoreoArm: false, delSongArm: false, resetArm: false, choreoClearArm: false, fillArm: false, report: null };
 const patMap = () => Object.fromEntries(state.patterns.map(p => [p.id, p]));
 const curChoreo = () => state.choreographies.find(c => c.id === state.currentChoreo);
 const curSong = () => state.songs.find(s => s.id === state.currentSong) || state.songs[0];
@@ -330,6 +330,7 @@ function render() {
     </span>
     <span class="grow"></span>
     <span class="themebar" role="group" aria-label="Theme">${THEMES.map(t => `<button data-a="theme" data-v="${t}" class="${theme === t ? 'on' : ''}" title="${t === 'system' ? 'Follow the device theme' : THEME_LABEL[t] + ' theme'}" aria-label="${THEME_LABEL[t]} theme" aria-pressed="${theme === t}"><span class="t-ico" aria-hidden="true">${THEME_ICON[t]}</span><span class="t-lbl">${THEME_LABEL[t]}</span></button>`).join('')}</span>
+    <button class="reportbtn" data-a="report-bug" title="Report a bug on GitHub" aria-label="Report a bug"><span class="r-ico" aria-hidden="true">🐞</span><span class="r-lbl">Report a bug</span></button>
     <span class="topactions">
       <button data-a="reset" title="Restore the default patterns, songs and choreographies">${ui.resetArm ? 'Click again to reset' : 'Reset'}</button>
       <button data-a="import">Import</button>
@@ -448,6 +449,12 @@ function renderHelp() {
   <p><b>Down / up beats:</b> odd beats (1, 3, 5, 7) are down beats, even beats (2, 4, 6, 8) are up beats. Up beats are shaded very lightly in the grid, and while playing you see "down" or "up" next to the count.</p>
   <p><b>Metronome</b> (bar at the bottom): <b>Space</b> starts and stops it. Every <b>1</b> has a higher pitch, and phrase changes are highest. The current count is highlighted in the grid. Playback always covers the whole song, and the tempo belongs to the song: switching song structures switches the BPM. If a pattern is selected, playback starts at that pattern. <b>Tap</b> sets the current song's tempo from your taps.</p>
   <p><b>Saving:</b> ${storage ? 'your work is saved automatically in this browser.' : 'this browser does not allow local storage, so changes are lost on reload.'} The <b>Song</b> and <b>Choreography</b> menus at the top hold several named songs and choreographies. <b>Export all</b> writes one JSON file with everything; <b>Export library</b> saves all patterns, the ⤓ button on a pattern card, <b>Export song</b> and <b>Export choreography</b> save just that item. <b>Import</b> accepts any of these files, and a choreography file brings the patterns it uses.</p>
+  <hr style="border:none;border-top:1px solid var(--line);margin:14px 0">
+  <p><b>Report a bug or request a feature:</b> opens a pre-filled issue on GitHub in a new tab (you need a GitHub account to submit it). You can choose whether to include environment details, your current song/choreography names and settings, or a full data backup.</p>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">
+    <button class="sm" data-a="report-bug">Report a bug</button>
+    <button class="sm" data-a="report-feature">Request a feature</button>
+  </div>
   </div>`;
 }
 
@@ -1024,6 +1031,115 @@ function exportPayload(title, filename, obj, full) {
 }
 function openExport() { exportPayload('Export everything', 'wcs-musicality.json', state, true); }
 
+/* ---------- REPORT A BUG / REQUEST A FEATURE ----------
+   Builds a pre-filled GitHub issue URL and opens it in a new tab on explicit click.
+   The app itself makes no network request; the draft lives in ui.report for the session. */
+function newReportDraft(type) {
+  const t = type === 'feature' ? 'feature' : 'bug';
+  return { type: t, title: '', description: issueTemplate(t), includeEnv: true, includeContext: false, includeBackup: false, titleError: false, notice: '' };
+}
+function switchReportType(r, type) {
+  const t = type === 'feature' ? 'feature' : 'bug';
+  if (!r || r.type === t) return;
+  const oldTpl = issueTemplate(r.type);
+  // Only swap the template while the description is still untouched.
+  if (!r.description.trim() || r.description === oldTpl) r.description = issueTemplate(t);
+  r.type = t;
+  r.titleError = false;
+}
+function openReport(type) {
+  if (!ui.report) ui.report = newReportDraft(type);
+  else { switchReportType(ui.report, type); ui.report.titleError = false; ui.report.notice = ''; }
+  renderReport();
+}
+function syncReportFields() {
+  const r = ui.report; if (!r) return;
+  const t = document.getElementById('repTitle'); if (!t) return; // report dialog is not open
+  r.title = t.value;
+  const d = document.getElementById('repDesc'); if (d) r.description = d.value;
+  const e = document.getElementById('repEnv'); if (e) r.includeEnv = e.checked;
+  const c = document.getElementById('repCtx'); if (c) r.includeContext = c.checked;
+  const b = document.getElementById('repBak'); if (b) r.includeBackup = b.checked;
+}
+function reportEnv() {
+  const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || 'unknown';
+  const layout = isNarrow() ? 'narrow (phone/tablet)' : 'wide (desktop)';
+  const themeStr = theme === 'system' ? `system (currently ${themeIsDark() ? 'dark' : 'light'})` : theme;
+  return [
+    `- App version: ${APP_VERSION === 'dev' ? 'dev' : 'v' + APP_VERSION}`,
+    `- Browser: ${ua}`,
+    `- Viewport: ${window.innerWidth}×${window.innerHeight}`,
+    `- Layout: ${layout}`,
+    `- Theme: ${themeStr}`
+  ].join('\n');
+}
+function reportContext() {
+  const s = state.settings, song = curSong(), ch = curChoreo();
+  return `- Song: ${song.name}\n- Choreography: ${ch.name}\n- Settings: ${Object.keys(s).map(k => `${k}=${s[k]}`).join(', ')}`;
+}
+function currentReport() {
+  const r = ui.report;
+  return buildIssueReport({
+    repo: ISSUE_REPO, type: r.type, title: r.title, description: r.description,
+    env: reportEnv(), includeEnv: r.includeEnv,
+    context: reportContext(), includeContext: r.includeContext,
+    backup: r.includeBackup ? exportJSON() : '', includeBackup: r.includeBackup
+  });
+}
+function renderReport() {
+  const r = ui.report;
+  const heading = r.type === 'feature' ? 'Request a feature' : 'Report a bug';
+  const placeholder = r.type === 'feature' ? 'Short summary of the feature' : 'Short summary of the bug';
+  const notice = r.notice
+    ? `<div class="rep-notice small" role="status">${esc(r.notice)} <a href="${esc(currentReport().fallbackUrl)}" target="_blank" rel="noopener">Open a new issue on GitHub</a></div>`
+    : '';
+  document.getElementById('modal-root').innerHTML = `<div class="ov" data-a="ov"><div class="modal report-modal">
+    <h3>${heading}</h3>
+    <div class="f"><label>Type</label>
+      <div class="rtypes" role="group" aria-label="Report type">
+        <button type="button" class="${r.type === 'bug' ? 'on' : ''}" data-a="rep-type" data-v="bug" aria-pressed="${r.type === 'bug'}">Bug</button>
+        <button type="button" class="${r.type === 'feature' ? 'on' : ''}" data-a="rep-type" data-v="feature" aria-pressed="${r.type === 'feature'}">Feature request</button>
+      </div></div>
+    <div class="f"><label for="repTitle">Title (required)</label>
+      <input type="text" id="repTitle" maxlength="256" value="${esc(r.title)}" placeholder="${esc(placeholder)}">
+      ${r.titleError ? '<div class="rerr small" id="repTitleErr">Please add a short title</div>' : ''}</div>
+    <div class="f"><label for="repDesc">Description</label>
+      <textarea id="repDesc" rows="7">${esc(r.description)}</textarea></div>
+    <div class="f rep-checks"><label>Include in the report</label>
+      <label class="chk"><input type="checkbox" id="repEnv" ${r.includeEnv ? 'checked' : ''}><span>Environment <span class="muted">(app version, browser, viewport, layout, theme)</span></span></label>
+      <label class="chk"><input type="checkbox" id="repCtx" ${r.includeContext ? 'checked' : ''}><span>Current song &amp; choreography names and settings</span></label>
+      <label class="chk"><input type="checkbox" id="repBak" ${r.includeBackup ? 'checked' : ''}><span>Full data backup <span class="muted">(all songs, patterns and choreographies)</span></span></label>
+      <div class="small muted" style="margin:4px 0 0 20px">The backup contains your work — leave it out if you'd rather not share it. Nothing is sent until you press Submit on GitHub.</div>
+    </div>
+    <p class="small muted" style="margin:8px 0 0">Opens a pre-filled issue on GitHub in a new tab; you can edit it there before submitting.</p>
+    ${notice}
+    <div class="mfoot">
+      <button type="button" data-a="rep-copy">Copy report</button>
+      <span class="grow"></span>
+      <button type="button" data-a="m-close">Cancel</button>
+      <button type="button" class="primary" data-a="rep-open">Open GitHub issue</button>
+    </div></div></div>`;
+  if (r.titleError) setTimeout(() => { const t = document.getElementById('repTitle'); if (t) t.focus(); }, 0);
+}
+function copyToClipboard(text) {
+  return new Promise(resolve => {
+    const fallback = () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, ta.value.length);
+        const ok = !!(document.execCommand && document.execCommand('copy'));
+        ta.remove(); resolve(ok);
+      } catch (e) { resolve(false); }
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => resolve(true), fallback);
+      } else fallback();
+    } catch (e) { fallback(); }
+  });
+}
+
 function openImport() {
   document.getElementById('modal-root').innerHTML = `<div class="ov" data-a="ov"><div class="modal">
     <h3>Import</h3>
@@ -1233,6 +1349,45 @@ document.addEventListener('click', ev => {
     case 'm-bpm-step': setBpm(curSong().bpm + (+el.dataset.v)); break;
     case 'import': openImport(); break;
     case 'export': openExport(); break;
+    case 'report-bug': openReport('bug'); break;
+    case 'report-feature': openReport('feature'); break;
+    case 'rep-type':
+      syncReportFields();
+      switchReportType(ui.report, el.dataset.v);
+      if (ui.report) { ui.report.titleError = false; ui.report.notice = ''; }
+      renderReport();
+      break;
+    case 'rep-copy': {
+      syncReportFields();
+      const rep = currentReport();
+      copyToClipboard(rep.copyText).then(ok => {
+        const b = document.querySelector('[data-a="rep-copy"]');
+        if (ok && b) { b.textContent = 'Copied ✓'; setTimeout(() => { const b2 = document.querySelector('[data-a="rep-copy"]'); if (b2) b2.textContent = 'Copy report'; }, 2000); }
+        else if (ui.report) { ui.report.notice = 'Copying failed in this browser. Open the issue on GitHub and paste your text into the fields.'; renderReport(); }
+      });
+      break; }
+    case 'rep-open': {
+      syncReportFields();
+      const r = ui.report;
+      if (!r.title.trim()) { r.titleError = true; r.notice = ''; renderReport(); break; }
+      r.titleError = false; r.notice = '';
+      const rep = currentReport();
+      if (rep.tooLong) {
+        copyToClipboard(rep.copyText).then(ok => {
+          if (!ui.report) return;
+          ui.report.notice = ok
+            ? 'The report is too long to pre-fill a link, so it was copied to the clipboard. Paste it into a new issue on GitHub.'
+            : 'The report is too long to pre-fill a link and copying failed. Use Copy report and paste it into a new issue on GitHub.';
+          renderReport();
+        });
+        break;
+      }
+      const link = document.createElement('a');
+      link.href = rep.url; link.target = '_blank'; link.rel = 'noopener';
+      document.body.appendChild(link); link.click(); link.remove();
+      ui.report = null;
+      closeModal();
+      break; }
     case 'dl-json': {
       const exp = ui.exp || { filename: 'wcs-musicality.json', json: exportJSON(), full: true };
       if (downloadFile(exp.filename, exp.json, 'application/json')) {
@@ -1242,8 +1397,8 @@ document.addEventListener('click', ev => {
       break; }
     case 'copy-exp': { const t = document.getElementById('expTxt'); t.select(); try { navigator.clipboard.writeText(t.value).then(() => toast('Copied'), () => { document.execCommand('copy'); toast('Copied'); }); } catch (e) { document.execCommand('copy'); toast('Copied'); } break; }
     case 'do-import': doImport(); break;
-    case 'm-close': closeModal(); break;
-    case 'ov': if (ev.target === el) closeModal(); break;
+    case 'm-close': syncReportFields(); closeModal(); break;
+    case 'ov': if (ev.target === el) { syncReportFields(); closeModal(); } break;
     case 'e-len': syncEditFields(); edit.len = +el.dataset.v; edit.hits = edit.hits.filter(h => h <= edit.len); renderEditor(); break;
     case 'e-hit': { syncEditFields(); const v = +el.dataset.v; edit.hits = edit.hits.includes(v) ? edit.hits.filter(h => h !== v) : edit.hits.concat(v).sort((a, b) => a - b); renderEditor(); break; }
     case 'e-col': syncEditFields(); edit.color = el.dataset.v; renderEditor(); break;
@@ -1303,13 +1458,17 @@ document.addEventListener('touchend', unlockAudio, { passive: true });
 
 document.addEventListener('input', ev => {
   const el = ev.target; const a = el.dataset && el.dataset.a;
+  if (el.id === 'repTitle' && ui.report && ui.report.titleError) {
+    ui.report.titleError = false; ui.report.title = el.value;
+    const er = document.getElementById('repTitleErr'); if (er) er.remove();
+  }
   if (a === 'm-vol') { state.settings.volume = +el.value; if (metro.master) metro.master.gain.value = state.settings.volume; }
   else if (a === 'm-bpm-range') { curSong().bpm = clampBpm(el.value); const n = document.getElementById('mBpmNum'); if (n) n.value = curSong().bpm; }
 });
 document.addEventListener('change', ev => { if (ev.target.dataset && ev.target.dataset.a === 'm-bpm-range') { setBpm(ev.target.value); } });
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && ev.target.id === 'songRenameInp') { ui.songRenaming = false; render(); return; }
-  if (ev.key === 'Escape') { closeModal(); if (countInActive()) resetCountIn(false); }
+  if (ev.key === 'Escape') { syncReportFields(); closeModal(); if (countInActive()) resetCountIn(false); }
   if ((ev.code === 'Space' || ev.key === ' ') && !ev.target.closest('input, textarea, select, button, [contenteditable]') && !document.querySelector('#modal-root .ov')) {
     ev.preventDefault(); metroToggle();
   }
