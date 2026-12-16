@@ -10,6 +10,7 @@ Plan **West Coast Swing** pattern choreographies and see which hit points land o
 - Song structures: several named songs, each with its own tempo, built from freely named phrases (intro, verse, chorus, break, … — what you call them is up to you)
 - Timeline grid (one row = one 8-count); a potential hit point that lands on a phrase change or small 1 gets a gold corner ribbon (PC / 1) that flashes when the metronome plays it; up beats (even) lightly shaded, down beats (odd) plain
 - **Metronome** with a moving playhead in the grid: higher pitch on every 1 (highest on phrase changes), tap tempo, loop, follow, optional hit-point sound. **Space** plays and stops it.
+- **YouTube video songs** (optional): link a YouTube video to a song and calibrate its tempo against the video clock (first 1, tap the beat, small nudges); the transport then plays the video and the playhead follows it.
 - Phone layout: a Timeline / Patterns / Song / Help tab bar switches between the library and the timeline, controls are touch-sized, and the metronome bar collapses its rarer options behind one button.
 - Light / Dark / System theme: follow your device or pin one theme. The choice is remembered on this device and is not part of exported files.
 - Report a bug or request a feature from the app (header bug button or Help tab): it opens a pre-filled GitHub issue in a new tab, with optional environment details, current song/choreography context or a full data backup
@@ -147,6 +148,30 @@ Pitches: phrase change A6 (1760 Hz), small 1 E6 (1319 Hz), 5 C6 (1047 Hz, option
 Audio uses the Web Audio API with a lookahead scheduler, so timing stays steady even when the page is busy.
 On phones, turn off silent mode if you hear nothing.
 
+## YouTube video songs
+
+A song can optionally be backed by a YouTube video. Songs without a video are unchanged and stay fully offline.
+
+- In the **Song** tab, paste a YouTube link and press **Load**. The video id is saved with the song immediately and
+  the video player loads automatically whenever that song is opened (including on startup when it is the current
+  song). The app contacts YouTube for this; it needs an internet connection.
+- With a video, the video is the audio: the player bar's **Play / Space**, click-to-seek, Loop and Follow control the
+  video, and the grid playhead follows the smoothed video clock. **Play** starts the video from its beginning
+  (including any lead-in before the song's first 1) unless a pattern is selected, and **Loop** restarts from the
+  video beginning too. Count-in, hit sound, accent 5s, volume and the BPM controls are hidden or disabled; the
+  fitted tempo belongs to the video calibration.
+- **Calibration** in the Song tab: seek the video to the song's first 1 and press **This is the song's first 1**
+  (key **1**). That anchors the grid and starts with a 100 BPM placeholder. Press Play and tap **Tap the beat**
+  (key **T**) on every beat for a few beats: a least-squares fit locks the tempo while the first 1 stays anchored;
+  the rounded tempo is stored in the song's BPM as a fallback. Fine-tune with **Beat ±20 ms** (shifts the whole
+  grid) and **Length ±1 ms / ±0.1 ms** (changes the beat length around the anchored first 1). The panel also
+  shows the anchor time, taps, beat length, BPM, tune vs taps, tap fit error and live video time.
+- Song sections keep defining phrase changes, small 1s and 5s; the video sync only maps song counts to video time.
+  Taps are not saved, so "Tune vs taps" and "Tap fit error" show `—` after reload; the calibrated grid itself is
+  saved and exported with the song.
+- If a video is unavailable (private, removed, embedding disabled), the error is shown and you can load another
+  link or remove the video, which returns the song to the metronome at its last BPM.
+
 ## Data & saving
 
 - On the deployed site, everything is **saved automatically** in your browser (localStorage).
@@ -155,9 +180,10 @@ On phones, turn off silent mode if you hear nothing.
 - **Export all / Import** in the top bar: one JSON file to back up, move between devices or share everything.
 - **Single items**: **Export library** in the Patterns panel saves all patterns as one JSON file; the ⤓ button
   on a pattern card, **Export song** in the *Song structure* tab and **Export choreography** next to the
-  choreography save one item. A song file carries its sections and tempo; a choreography file carries the
-  patterns it uses, so it works on another device. Import accepts any of these files: known patterns are
-  updated by ID, new ones are added, and a choreography brings its missing patterns along.
+  choreography save one item. A song file carries its sections, tempo and optional YouTube video/calibration; a
+  choreography file carries the patterns it uses, so it works on another device. Import accepts any of these
+  files: known patterns are updated by ID, new ones are added, and a choreography brings its missing patterns
+  along.
 - **Save app + data**: _removed_, together with the duplicate standalone HTML file it used to produce.
   **Export all** carries the data; the app itself is the deployed page.
 - **Reset**: restores the default patterns, songs and choreographies. (Existing browsers keep their saved library, so use Reset to get new defaults after an update.)

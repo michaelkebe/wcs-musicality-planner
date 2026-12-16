@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- YouTube video songs: link a YouTube video to a song in the Song tab. The video id and its
+  calibration (video time of the song's first 1 plus beat length) are saved with the song and
+  included in exports/imports. The player loads automatically when a video-backed song is opened
+  (this one feature needs an internet connection; songs without video stay offline).
+- Song-tab video calibration with the full clock panel: Tap the beat (T), This is the song's first
+  1 (1), Beat ±20 ms, Length ±1/±0.1 ms, and readouts for anchor, taps, beat length, tempo, tune vs
+  taps, tap fit error and live video time. Taps before anchoring are held in memory; the first 1
+  starts with a 100 BPM placeholder grid, and a fitted tempo overwrites the song BPM.
+- For video-backed songs the player bar drives the video instead of the metronome: Play/Space
+  starts the video from its beginning (lead-in included) or from the selected pattern, click-to-seek
+  works while stopped and playing, Loop restarts from the video beginning, Follow and the grid
+  playhead follow the video clock. Count-in, click-only options and the BPM controls are hidden or
+  disabled for those songs. A video player sits at the top of the Timeline panel (and in the Song
+  tab on phones while calibrating).
+
+### Changed
+
+- Switching songs or choreographies now stops playback (and stops any playing video).
+- Default songs are now the video-backed "Dig Deep - Mazde" and "Devil in a Dress - Teddy Swims"
+  with their sections, tempos and calibrated YouTube videos.
+- The Song and Choreography selectors in the header are wider, so longer names are no longer
+  truncated on desktop.
+
 ## [2.5.0] - 2026-12-15
 
 ### Changed

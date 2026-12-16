@@ -46,14 +46,41 @@ const DEFAULT_PATTERNS = [
 /* Curated default data. Fixed IDs keep exports, resets and shared files linked to the
    same patterns, songs and choreography across devices and versions. */
 const DEFAULT_SONGS = [
-  { id: 'mnvpcn2j', name: '4 phrases', bpm: 100, sections: [1, 2, 3, 4].map(() => ({ len: 32 })) },
-  { id: 'uu3tp81j', name: 'Devil in a Dress', bpm: 93, sections: [
-    { len: 32 }, { len: 16 }, { len: 32 },
-    { len: 16 }, { len: 14 }, { len: 2 },
-    { len: 16 }, { len: 32 }, { len: 16 },
-    { len: 16 }, { len: 2 }, { len: 16 },
-    { len: 16 }, { len: 32 }, { len: 2 }
-  ] }
+  {
+    id: 'hyoulnet', name: 'Dig Deep - Mazde', bpm: 98,
+    sections: [
+      { len: 32, name: 'Intro' },
+      { len: 32, name: 'Verse 1-1' },
+      { len: 32, name: 'Verse 1-2' },
+      { len: 32, name: 'Bridge' },
+      { len: 64, name: 'Chorus' },
+      { len: 4, name: 'Break' },
+      { len: 32, name: 'Verse 2-1' },
+      { len: 32, name: 'Verse 2-2' },
+      { len: 32, name: 'Bridge' },
+      { len: 64, name: 'Chorus' },
+      { len: 32, name: 'Break' },
+      { len: 36, name: 'Outro' }
+    ],
+    video: { id: '-wiR7rslxVg', anchor: 1.241674, beat: 0.6121846961447663 }
+  },
+  {
+    id: 'uu3tp81j', name: 'Devil in a Dress - Teddy Swims', bpm: 93,
+    sections: [
+      { len: 32, name: 'Verse' },
+      { len: 16, name: 'Bridge' },
+      { len: 48, name: 'Chorus' },
+      { len: 14, name: 'Verse' },
+      { len: 2, name: 'Mini Break' },
+      { len: 16, name: 'Verse' },
+      { len: 48, name: 'Chorus' },
+      { len: 16, name: 'Bridge' },
+      { len: 4, name: 'Break' },
+      { len: 64, name: 'Chorus' },
+      { len: 4, name: 'End Break' }
+    ],
+    video: { id: 'xCPbkpl1WDk', anchor: 2.746283, beat: 0.6451708987256192 }
+  }
 ];
 const DEFAULT_CHOREOGRAPHIES = [
   { id: 'ynyib9gb', name: 'Classic 6-6-6-8', start: 1, items: [
@@ -204,12 +231,17 @@ function normalize(d) {
     : Array.isArray(d.song) ? [{ name: 'Song 1', sections: d.song }] : [];
   delete d.song;
   const usedSongIds = new Set();
-  d.songs = rawSongs.filter(s => s && typeof s === 'object' && !Array.isArray(s)).map((s, i) => ({
-    id: safeId(s.id, usedSongIds),
-    name: s.name == null ? 'Song ' + (i + 1) : String(s.name),
-    bpm: s.bpm == null ? legacyBpm : clampBpm(s.bpm),
-    sections: cleanSections(s.sections)
-  }));
+  d.songs = rawSongs.filter(s => s && typeof s === 'object' && !Array.isArray(s)).map((s, i) => {
+    const song = {
+      id: safeId(s.id, usedSongIds),
+      name: s.name == null ? 'Song ' + (i + 1) : String(s.name),
+      bpm: s.bpm == null ? legacyBpm : clampBpm(s.bpm),
+      sections: cleanSections(s.sections)
+    };
+    const video = cleanVideo(s.video);
+    if (video) song.video = video;
+    return song;
+  });
   if (!d.songs.length) d.songs = [{ id: uid(), name: 'Song 1', bpm: legacyBpm, sections: [{ len: 32 }] }];
   if (!d.songs.some(s => s.id === d.currentSong)) d.currentSong = d.songs[0].id;
   d.version = 4;
@@ -219,11 +251,13 @@ function normalize(d) {
 function clampBpm(v) { return Math.max(40, Math.min(220, Math.round(+v || 100))); }
 
 let state = loadInitial();
-let ui = { tab: isNarrow() ? 'timeline' : 'patterns', opts: false, menu: false, sel: null, dragUid: null, dirty: false, delChoreoArm: false, delSongArm: false, resetArm: false, choreoClearArm: false, fillArm: false, report: null };
+let ui = { tab: isNarrow() ? 'timeline' : 'patterns', opts: false, menu: false, sel: null, dragUid: null, dirty: false, delChoreoArm: false, delSongArm: false, resetArm: false, choreoClearArm: false, fillArm: false, report: null, videoDraft: null, videoErr: '', videoRemoveArm: false };
 const patMap = () => Object.fromEntries(state.patterns.map(p => [p.id, p]));
 const curChoreo = () => state.choreographies.find(c => c.id === state.currentChoreo);
 const curSong = () => state.songs.find(s => s.id === state.currentSong) || state.songs[0];
 const songLen = () => curSong().sections.reduce((a, s) => a + s.len, 0);
+const hasVideo = song => !!(song && song.video && song.video.id);
+const videoCalibrated = v => !!(v && Number.isFinite(v.anchor) && Number.isFinite(v.beat));
 function changed() { ui.dirty = true; persist(); render(); }
 
 /* ---------- THEME ---------- */
@@ -293,10 +327,12 @@ function updateViewportMetrics() {
   const root = document.documentElement;
   if (header) root.style.setProperty('--header-h', header.getBoundingClientRect().height + 'px');
   if (bar) root.style.setProperty('--transport-h', bar.getBoundingClientRect().height + 'px');
+  positionYtHost();
 }
 let renderedTab = null;
 function render() {
   const choreo = curChoreo(); const pm = patMap();
+  syncVideoMount();
   const tl = computeTimeline(choreo, pm);
   const music = buildMusic(curSong().sections, tl.endG);
   const app = document.getElementById('app');
@@ -357,7 +393,7 @@ function render() {
     </aside>
     <main>
       ${renderChoreography(choreo, tl, music)}
-      <div class="panel" style="margin-top:14px">${renderGrid(tl, music)}</div>
+      <div class="panel" style="margin-top:14px">${renderVideoPanel()}${renderGrid(tl, music)}</div>
       <div class="panel" style="margin-top:14px">${renderHits(tl, music)}</div>
     </main>
   </div>
@@ -369,7 +405,9 @@ function render() {
   if (keepFocus && side) { const el = side.querySelector(keepFocus); if (el) el.focus({ preventScroll: true }); }
   if (side) side.scrollTop = sideScroll;
   bindDnD();
-  if (metro.playing) applyNow(false);
+  yt.uncalNotified = false;
+  yt.lastG = null;
+  if (playbackActive()) applyNow(false);
   if (countInActive()) updateCountInUi();
 }
 
@@ -416,6 +454,7 @@ function renderSong() {
     <button class="sm" data-a="song-exp" title="Download this song structure as a JSON file">Export song</button>
   </div>
   <div class="small muted" style="margin-bottom:8px">Build the song from sections. Every section is a phrase: its count 1 is a <b>phrase change</b>, and every other 1 of an 8-count is a <b>small 1</b>. Name sections however you like (intro, verse, chorus, break, …). The song keeps going with 32-count phrases if your choreography runs past the end.</div>
+  ${renderSongVideo(song)}
   ${song.sections.map((s, i) => `
     <div class="srow">
       <span class="small muted idx">${i + 1}</span>
@@ -438,6 +477,60 @@ function renderSong() {
   <label class="chk"><input type="checkbox" data-a="set-fives" ${state.settings.showFives ? 'checked' : ''}> Count 5s as targets</label>`;
 }
 
+/* ---------- YouTube video calibration UI (Song tab) ---------- */
+function videoUrlText(song) {
+  if (ui.videoDraft && ui.videoDraft.songId === song.id) return ui.videoDraft.value;
+  return song.video ? 'https://www.youtube.com/watch?v=' + song.video.id : '';
+}
+function renderSongVideo(song) {
+  const v = song.video;
+  const urlVal = videoUrlText(song);
+  let body = '';
+  if (v) {
+    const cal = videoCalibrated(v);
+    const fit = yt.tapFit;
+    const beat = cal ? v.beat : (fit ? fit.beat : null);
+    const fitted = ytTempoFitted(v, song, fit);
+    const tempoLabel = cal ? (fitted ? 'tuned' : 'placeholder') : (fit ? 'from taps' : '');
+    const tuned = cal && fit ? (v.beat - fit.beat) * 1000 : null;
+    const status = yt.status || (yt.ready ? 'Video ready.' : 'Loading YouTube video…');
+    const dis = yt.ready ? '' : 'disabled';
+    const noCal = cal ? '' : 'disabled';
+    body = `
+      <div class="yt-slot yt-slot-side" aria-hidden="true"><div class="yt-slot-msg">${esc(yt.ready ? '' : status)}</div></div>
+      <div class="yt-status small ${yt.statusErr ? 'yterr' : 'muted'}">${esc(status)}</div>
+      <div class="yt-btns">
+        <button class="sm primary" data-a="yt-tap" ${dis} title="Tap on every beat while the video plays (T)">Tap the beat <kbd>T</kbd></button>
+        <button class="sm" data-a="yt-anchor" ${dis} title="Anchor the grid to the video time of the song's first 1">This is the song's first <b>1</b> <kbd>1</kbd></button>
+      </div>
+      <div class="yt-nudges">
+        <button class="sm" data-a="yt-nudge-beat" data-v="-0.02" ${noCal} title="Shift the grid 20 ms earlier">Beat −20 ms</button>
+        <button class="sm" data-a="yt-nudge-beat" data-v="0.02" ${noCal} title="Shift the grid 20 ms later">Beat +20 ms</button>
+        <button class="sm" data-a="yt-nudge-len" data-v="-0.001" ${noCal} title="Shorten the beat by 1 ms">Length −1 ms</button>
+        <button class="sm" data-a="yt-nudge-len" data-v="0.001" ${noCal} title="Lengthen the beat by 1 ms">Length +1 ms</button>
+        <button class="sm" data-a="yt-nudge-len" data-v="-0.0001" ${noCal} title="Shorten the beat by 0.1 ms">Length −0.1 ms</button>
+        <button class="sm" data-a="yt-nudge-len" data-v="0.0001" ${noCal} title="Lengthen the beat by 0.1 ms">Length +0.1 ms</button>
+      </div>
+      <div class="yt-kv"><span>First 1 at</span><b>${cal ? esc(fmtVideoTime(v.anchor) + ' · ' + Math.round(v.anchor * 1000) + ' ms') : 'not set'}</b></div>
+      <div class="yt-kv"><span>Taps</span><b>${yt.taps.length}</b></div>
+      <div class="yt-kv"><span>Beat length</span><b>${beat ? (beat * 1000).toFixed(1) + ' ms' : '—'}</b></div>
+      <div class="yt-kv"><span>Tempo${tempoLabel ? ' (' + tempoLabel + ')' : ''}</span><b>${beat ? (60 / beat).toFixed(2) + ' BPM' : '—'}</b></div>
+      <div class="yt-kv"><span>Tune vs taps</span><b>${tuned == null ? '—' : (tuned >= 0 ? '+' : '') + tuned.toFixed(1) + ' ms'}</b></div>
+      <div class="yt-kv"><span>Tap fit error</span><b>${fit ? '±' + Math.round(fit.rms * 1000) + ' ms' : '—'}</b></div>
+      <div class="yt-kv"><span>Video time</span><b id="ytVt">${fmtVideoTime(ytNowTime())}</b></div>`;
+  }
+  return `<div class="ytcal">
+    <h3>YouTube video</h3>
+    <div class="yt-urlrow">
+      <input type="url" id="ytUrl" data-a="yt-url" data-v="video" spellcheck="false" value="${esc(urlVal)}" placeholder="Paste a YouTube link, e.g. https://www.youtube.com/watch?v=…" aria-label="YouTube link">
+      <button class="sm primary" data-a="yt-load">Load</button>
+      ${v ? `<button class="sm danger" data-a="yt-remove">${ui.videoRemoveArm ? 'Click again to remove' : 'Remove'}</button>` : ''}
+    </div>
+    ${ui.videoErr ? `<div class="small yterr">${esc(ui.videoErr)}</div>` : ''}
+    ${v ? body : '<div class="small muted" style="margin-top:5px">No video linked. With a YouTube video this song plays the video instead of the metronome; loading it needs an internet connection.</div>'}
+  </div>`;
+}
+
 function renderHelp() {
   return `<div class="small" style="line-height:1.5">
   <p>On a phone or narrow tablet, use the <b>Timeline / Patterns / Song / Help</b> tabs to switch between the choreography and timeline and the library. Drag &amp; drop reordering is desktop-only; on touch screens use the <b>← →</b> buttons on a choreography card.</p>
@@ -451,6 +544,7 @@ function renderHelp() {
   <p><b>Jump while playing:</b> while the metronome runs, click any beat in the song and playback continues from that beat right away.</p>
   <p><b>Down / up beats:</b> odd beats (1, 3, 5, 7) are down beats, even beats (2, 4, 6, 8) are up beats. Up beats are shaded very lightly in the grid, and while playing you see "down" or "up" next to the count.</p>
   <p><b>Metronome</b> (bar at the bottom): <b>Space</b> starts and stops it. Every <b>1</b> has a higher pitch, and phrase changes are highest. The current count is highlighted in the grid. Playback always covers the whole song, and the tempo belongs to the song: switching song structures switches the BPM. If a pattern is selected, playback starts at that pattern. <b>Tap</b> sets the current song's tempo from your taps.</p>
+  <p><b>YouTube video:</b> in the <b>Song</b> tab you can link a YouTube video to a song. A video-backed song loads the YouTube player automatically when you open it and uses the video as the audio instead of the metronome (Count-in, click sounds and the BPM controls are hidden; Loop, Follow and Space play/stop still work). Play starts the video from its beginning, including any lead-in before the song's first 1, unless a pattern is selected (then it starts at that pattern); Loop also restarts from the video beginning. An uncalibrated video plays without a synced grid. Calibrate it in the Song tab: seek the video to the song's first 1 and press <b>This is the song's first 1</b> (<b>1</b>)—this starts with a 100 BPM placeholder grid; then press <b>Play</b> and <b>Tap the beat</b> (<b>T</b>) on every beat for a few beats to fit the exact tempo, and nudge <b>Beat</b> (±20 ms) or <b>Length</b> (±1 ms / ±0.1 ms) if the grid is early or late. Song sections still define the phrase changes and small 1s. The video link and calibration are saved with the song and exported in its JSON. Songs without a video stay offline; loading a video song needs an internet connection (the app contacts YouTube to load its player and the video).</p>
   <p><b>Saving:</b> ${storage ? 'your work is saved automatically in this browser.' : 'this browser does not allow local storage, so changes are lost on reload.'} The <b>Song</b> and <b>Choreography</b> menus at the top hold several named songs and choreographies. <b>Export all</b> writes one JSON file with everything; <b>Export library</b> saves all patterns, the ⤓ button on a pattern card, <b>Export song</b> and <b>Export choreography</b> save just that item. <b>Import</b> accepts any of these files, and a choreography file brings the patterns it uses.</p>
   <hr style="border:none;border-top:1px solid var(--line);margin:14px 0">
   <p><b>Report a bug or request a feature:</b> opens a pre-filled issue on GitHub in a new tab (you need a GitHub account to submit it). You can choose whether to include environment details, your current song/choreography names and settings, or a full data backup.</p>
@@ -508,6 +602,15 @@ function renderChoreography(choreo, tl, music) {
       <div class="stat"><div class="k">Counts to next phrase change</div><div class="v">${toPhrase === 0 ? '0 <small>✓ on the phrase</small>' : toPhrase} <small>${toOne === 0 ? '· on a 1' : '· ' + toOne + ' to next 1'}</small></div></div>
       <div class="stat"><div class="k">Hits</div><div class="v"><span class="bdg phrase">${cnt('phrase')} PC</span> <span class="bdg small1">${cnt('small1')} small 1</span>${state.settings.showFives ? ` <span class="bdg five">${cnt('five')} 5s</span>` : ''}</div></div>
     </div>
+  </div>`;
+}
+
+function renderVideoPanel() {
+  if (!hasVideo(curSong())) return '';
+  const status = yt.status || (yt.ready ? 'Video ready.' : 'Loading YouTube video…');
+  return `<div class="yt-panel">
+    <div class="yt-slot" id="ytSlot"><div class="yt-slot-msg">${esc(yt.ready ? '' : status)}</div></div>
+    <div class="yt-panel-status small ${yt.statusErr ? 'yterr' : 'muted'}">${esc(status)}</div>
   </div>`;
 }
 
@@ -748,19 +851,36 @@ function metroStart(opts = {}) {
 function setPlayingClass(on) {
   const b = document.body; if (b && b.classList) b.classList.toggle('metro-playing', on);
 }
-function metroStop() {
+function metroStop(silent) {
   metro.playing = false;
   setPlayingClass(false);
   if (metro.ctx && metro.bus) newBus(); // silence clicks scheduled ahead
   clearInterval(metro.timer); cancelAnimationFrame(metro.raf);
   metro.timer = null; metro.queue = []; metro.endAt = null; metro.curG = -1;
-  render();
+  if (!silent) render();
 }
 function unlockAudio() {
   if (metro.ctx && metro.ctx.state === 'suspended') { try { metro.ctx.resume(); } catch (e) {} }
 }
 function metroRestart() { metroStop(); metroStart(); }
 function metroToggle() { if (metro.playing) metroStop(); else metroStart(); }
+// The transport Play/Space button follows the active song's audio source.
+function togglePlayback() {
+  if (hasVideo(curSong())) ytTogglePlayback(); else metroToggle();
+}
+function playbackActive() { return hasVideo(curSong()) ? yt.playing : metro.playing; }
+function playbackG() { return hasVideo(curSong()) ? yt.curG : metro.curG; }
+// Switch song/choreography/link: stop whichever audio source is running (video or metronome).
+function stopAllPlayback() {
+  if (countInActive()) resetCountIn(false, true);
+  if (metro.playing) metroStop(true);
+  if (yt.player) {
+    if (yt.playing || yt.wantPlaying) { try { yt.player.pauseVideo(); } catch (e) {} }
+    yt.wantPlaying = false;
+  }
+  yt.playing = false; yt.curG = -1; yt.lastG = null;
+  setPlayingClass(false);
+}
 /* ---------- TAPPED COUNT-IN ----------
    The Count-in button combines Tap and Play: the user taps "5, 6, 7, 8, 1" on the beat
    (like a dance teacher counting in). Every tap sounds a wood block right away; the
@@ -775,6 +895,7 @@ function countInStart() {
   return countInTarget(music, r.first); // always lead into a 1
 }
 function metroCountIn(at) {
+  if (hasVideo(curSong())) return;
   const now = at != null ? at : performance.now();
   const ctx = ensureAudio(); if (!ctx) return;
   unlockAudio();
@@ -874,8 +995,15 @@ function applyNow(scroll) {
   document.querySelectorAll('.cell.now').forEach(el => el.classList.remove('now'));
   document.querySelectorAll('.chip.playing').forEach(el => el.classList.remove('playing'));
   const pos = document.getElementById('mPos');
-  if (!metro.playing || metro.curG < 0) { if (pos) pos.innerHTML = metro.playing ? 'Starting…' : ''; return; }
-  const g = metro.curG;
+  if (!playbackActive() || playbackG() < 0) {
+    if (pos) {
+      if (!playbackActive()) pos.innerHTML = '';
+      else if (hasVideo(curSong()) && videoCalibrated(curSong().video)) pos.innerHTML = `<b>Lead-in</b> · first 1 at ${fmtVideoTime(curSong().video.anchor)}`;
+      else pos.innerHTML = 'Starting…';
+    }
+    return;
+  }
+  const g = playbackG();
   const cell = document.querySelector(`.cell[data-g="${g}"]`);
   if (cell) cell.classList.add('now');
   const { tl, music } = metroCalc();
@@ -907,34 +1035,476 @@ function scrollCellIntoView(cell) {
   }
 }
 
+/* ---------- YOUTUBE VIDEO ----------
+   A song can optionally carry a YouTube video. Then the video is the audio: the transport
+   drives it and the playhead comes from its smoothed clock; the metronome is not used.
+   The iframe API script and player are loaded as soon as the active song is video-backed. */
+function fmtVideoTime(t) {
+  if (!Number.isFinite(t) || t < 0) return '—';
+  const m = Math.floor(t / 60), s = t - m * 60;
+  return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2);
+}
+const YT_PLACEHOLDER_BEAT = 60 / 100; // 100 BPM placeholder until taps fit the tempo
+const YT_MAX_TAPS = 24;
+const yt = {
+  host: null, apiLoading: false, apiReady: false, apiFailed: false,
+  player: null, ready: false, playing: false, wantPlaying: false,
+  songId: null, videoId: null, status: '', statusErr: false,
+  duration: Infinity, lastTime: -1, lastWall: 0,
+  raf: null, taps: [], tapFit: null,
+  curG: -1, lastG: null, uncalNotified: false,
+  suppressPlayUntil: 0, skipGUntil: 0, loopAt: 0
+};
+
+function ensureYtHost() {
+  if (yt.host) return yt.host;
+  const host = document.createElement('div');
+  host.id = 'ytHost'; host.className = 'yt-host';
+  host.innerHTML = '<div id="ytMount"></div><div class="yt-overlay"><span>Loading YouTube video…</span></div>';
+  document.body.appendChild(host);
+  yt.host = host;
+  return host;
+}
+function updateYtOverlay() {
+  const host = yt.host; if (!host) return;
+  const ov = host.querySelector('.yt-overlay'); if (!ov) return;
+  if (yt.ready) { ov.style.display = 'none'; return; }
+  ov.style.display = 'flex';
+  ov.classList.toggle('err', !!yt.statusErr);
+  const span = ov.querySelector('span');
+  if (span) span.textContent = yt.status || 'Loading YouTube video…';
+}
+function setYtStatus(msg, err) {
+  yt.status = msg || ''; yt.statusErr = !!err;
+  updateYtOverlay();
+}
+/* The player iframe stays in a persistent host outside #app (full re-renders must not reload
+   the video); the host is positioned over the visible .yt-slot: the timeline on desktop and
+   the Timeline tab on phones, or the Song tab's player while calibrating on phones. */
+function positionYtHost() {
+  const host = yt.host;
+  if (!host) return;
+  let rect = null;
+  for (const s of document.querySelectorAll('.yt-slot')) {
+    const r = s.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) { rect = r; break; }
+  }
+  if (!rect || !hasVideo(curSong())) { host.style.display = 'none'; return; }
+  host.style.display = 'block';
+  host.style.left = (rect.left + window.scrollX) + 'px';
+  host.style.top = (rect.top + window.scrollY) + 'px';
+  host.style.width = rect.width + 'px';
+  host.style.height = rect.height + 'px';
+  updateYtOverlay();
+}
+
+function ytRawTime() {
+  if (!yt.ready || !yt.player) return null;
+  try {
+    const t = yt.player.getCurrentTime();
+    return typeof t === 'number' && Number.isFinite(t) ? t : null;
+  } catch (e) { return null; }
+}
+// getCurrentTime() is coarse; extrapolate between reads while playing.
+function ytNowTime() {
+  const vt = ytRawTime();
+  if (vt == null) return null;
+  if (vt !== yt.lastTime) { yt.lastTime = vt; yt.lastWall = performance.now(); }
+  if (!yt.playing) return vt;
+  const extra = Math.max(0, (performance.now() - yt.lastWall) / 1000);
+  const t = vt + extra;
+  return Number.isFinite(yt.duration) ? Math.min(t, yt.duration) : t;
+}
+
+function ytSeek(t, play) {
+  if (!yt.ready || !yt.player) return;
+  t = Math.max(0, t);
+  yt.lastTime = -1; yt.lastWall = performance.now();
+  yt.skipGUntil = performance.now() + 250;
+  if (play) {
+    yt.wantPlaying = true; yt.suppressPlayUntil = 0;
+    try { yt.player.seekTo(t, true); } catch (e) {}
+    try { yt.player.playVideo(); } catch (e) {}
+  } else {
+    yt.wantPlaying = false;
+    // seekTo on a cued player can start playback; suppress/re-pause after a paused seek.
+    yt.suppressPlayUntil = performance.now() + 600;
+    try { yt.player.seekTo(t, true); } catch (e) {}
+    if (yt.playing) {
+      try { yt.player.pauseVideo(); } catch (e) {}
+      yt.playing = false; yt.curG = -1; setPlayingClass(false);
+    }
+  }
+}
+
+function ytTogglePlayback() {
+  const song = curSong(); const v = song && song.video;
+  if (!v) return;
+  if (!yt.ready || !yt.player) {
+    toast(yt.statusErr ? (yt.status || 'Video is not available') : 'Video is still loading…');
+    return;
+  }
+  if (yt.playing) {
+    yt.wantPlaying = false;
+    try { yt.player.pauseVideo(); } catch (e) {}
+    return;
+  }
+  // With a selected pattern, start at that pattern's count; otherwise start the video from its
+  // beginning (time 0, including any lead-in before the calibrated first 1).
+  let fromG = null;
+  if (ui.sel) {
+    const { tl } = metroCalc();
+    const pl = tl.placements.find(p => p.uid === ui.sel);
+    if (pl) fromG = pl.start;
+  }
+  if (videoCalibrated(v)) {
+    if (fromG != null) {
+      yt.curG = fromG; yt.lastG = fromG;
+      ytSeek(Math.max(0, videoTimeAt(v, fromG)), true);
+    } else {
+      const g0 = videoCountAt(0, v);
+      yt.curG = g0; yt.lastG = g0;
+      ytSeek(0, true);
+    }
+  } else {
+    yt.curG = -1; yt.lastG = null;
+    ytSeek(0, true);
+  }
+}
+
+// Jump to song count g, keeping the current play/pause state. Returns true if it jumped.
+function ytSeekG(g) {
+  const song = curSong(); const v = song && song.video;
+  if (!videoCalibrated(v) || !yt.ready) return false;
+  const { choreo, tl, music, songLen } = metroCalc();
+  const r = playRange('song', music, tl, choreo, songLen, null);
+  const target = seekTarget(r, g);
+  if (target == null) { toast('That beat is outside the song.'); return false; }
+  const playing = yt.playing;
+  ytSeek(Math.max(0, videoTimeAt(v, target)), playing);
+  if (playing) { yt.curG = target; yt.lastG = target; applyNow(false); }
+  return true;
+}
+
+function ytPauseAtEnd() {
+  yt.wantPlaying = false;
+  try { if (yt.player) yt.player.pauseVideo(); } catch (e) {}
+  yt.playing = false; yt.curG = -1; yt.lastG = null;
+  setPlayingClass(false);
+  render();
+}
+
+function videoTick() {
+  const song = curSong(); const v = song && song.video;
+  if (!v || !yt.ready) return;
+  // The player has its own speed menu; the grid assumes 1×.
+  if (yt.playing && yt.player.getPlaybackRate && yt.player.getPlaybackRate() !== 1) {
+    try { yt.player.setPlaybackRate(1); } catch (e) {}
+  }
+  const t = ytNowTime();
+  if (t == null) return;
+  const vtEl = document.getElementById('ytVt');
+  if (vtEl) vtEl.textContent = fmtVideoTime(t);
+  if (!videoCalibrated(v)) {
+    if (yt.playing && !yt.uncalNotified) {
+      yt.uncalNotified = true;
+      const pos = document.getElementById('mPos');
+      if (pos) pos.innerHTML = '<b>Video playing</b> · not calibrated';
+    }
+    return;
+  }
+  if (performance.now() < yt.skipGUntil) return;
+  const g = videoCountAt(t, v);
+  if (!yt.playing) { yt.lastG = g; return; }
+  const { choreo, tl, music, songLen } = metroCalc();
+  const r = playRange('song', music, tl, choreo, songLen, null);
+  if (g >= r.end) {
+    if (state.settings.loop) {
+      if (performance.now() - yt.loopAt < 500) return;
+      yt.loopAt = performance.now();
+      const g0 = videoCountAt(0, v);
+      ytSeek(0, true);
+      yt.curG = g0; yt.lastG = g0; applyNow(false);
+    } else ytPauseAtEnd();
+    return;
+  }
+  if (yt.lastG !== g || yt.curG !== g) {
+    yt.curG = g; yt.lastG = g; applyNow(true);
+  }
+}
+
+function startVideoLoop() {
+  if (yt.raf) return;
+  const step = () => {
+    yt.raf = null;
+    if (!yt.ready || !yt.player || !hasVideo(curSong())) return;
+    videoTick();
+    if (yt.ready && yt.player && hasVideo(curSong())) yt.raf = requestAnimationFrame(step);
+  };
+  yt.raf = requestAnimationFrame(step);
+}
+
+function handleYtState(data) {
+  if (data === 1) {
+    if (performance.now() < yt.suppressPlayUntil && !yt.wantPlaying) {
+      try { yt.player.pauseVideo(); } catch (e) {}
+      return;
+    }
+    yt.suppressPlayUntil = 0;
+    yt.wantPlaying = true;
+    yt.playing = true;
+    // Start a fresh clock extrapolation so time spent paused is not added to the first frame.
+    yt.lastTime = -1; yt.lastWall = performance.now();
+    yt.uncalNotified = false;
+    try {
+      const d = yt.player.getDuration && yt.player.getDuration();
+      if (d) yt.duration = d;
+      yt.player.setPlaybackRate(1);
+    } catch (e) {}
+    setPlayingClass(true);
+    render();
+  } else if (data === 2 || data === 0 || data === 5 || data === -1) {
+    if (data === 2 || data === 0) yt.wantPlaying = false;
+    yt.playing = false; yt.curG = -1; yt.lastG = null;
+    setPlayingClass(false);
+    render();
+  }
+}
+
+function mountYtPlayer(id) {
+  const host = ensureYtHost();
+  if (yt.player) { try { yt.player.destroy(); } catch (e) {} yt.player = null; }
+  host.innerHTML = '<div id="ytMount"></div><div class="yt-overlay"><span>Loading YouTube video…</span></div>';
+  const origin = /^https?:$/.test(location.protocol) ? location.origin : undefined;
+  let player = null, live = false;
+  player = new YT.Player('ytMount', {
+    videoId: id,
+    playerVars: { autoplay: 0, controls: 1, disablekb: 1, playsinline: 1, rel: 0, modestbranding: 1, origin },
+    events: {
+      onReady: (ev) => {
+        if (!live || yt.player !== player) return;
+        yt.ready = true;
+        yt.duration = ev.target.getDuration() || Infinity;
+        try { ev.target.setPlaybackRate(1); } catch (e) {}
+        const v = curSong() && curSong().video;
+        if (videoCalibrated(v)) {
+          setYtStatus('Sync loaded: first 1 at ' + fmtVideoTime(v.anchor) + ' · ' + (60 / v.beat).toFixed(2) + ' BPM.', false);
+        } else {
+          setYtStatus('Video loaded. Seek to the song\'s first 1 and press “This is the song\'s first 1”, then Play and tap the beat.', false);
+        }
+        render();
+        startVideoLoop();
+      },
+      onStateChange: (ev) => {
+        if (!live || yt.player !== player) return;
+        handleYtState(ev.data);
+      },
+      onError: (ev) => {
+        if (!live || yt.player !== player) return;
+        const why = {
+          2: 'invalid video id',
+          5: 'this player cannot play that video',
+          100: 'video removed or private',
+          101: 'the owner does not allow embedding',
+          150: 'the owner does not allow embedding'
+        }[ev.data] || ('error ' + ev.data);
+        setYtStatus('YouTube: ' + why + '. Try another link.', true);
+        yt.ready = false; yt.playing = false; yt.wantPlaying = false;
+        setPlayingClass(false);
+        positionYtHost();
+        render();
+      }
+    }
+  });
+  yt.player = player;
+  live = true;
+}
+
+function teardownVideoPlayer() {
+  if (yt.player) { try { yt.player.destroy(); } catch (e) {} }
+  yt.player = null;
+  yt.ready = false; yt.playing = false; yt.wantPlaying = false;
+  yt.songId = null; yt.videoId = null;
+  yt.status = ''; yt.statusErr = false;
+  yt.duration = Infinity; yt.lastTime = -1; yt.lastWall = 0;
+  yt.curG = -1; yt.lastG = null; yt.uncalNotified = false;
+  yt.suppressPlayUntil = 0; yt.skipGUntil = 0; yt.loopAt = 0;
+  yt.taps = []; yt.tapFit = null;
+  if (yt.raf) { cancelAnimationFrame(yt.raf); yt.raf = null; }
+  if (yt.host) {
+    yt.host.style.display = 'none';
+    yt.host.innerHTML = '<div id="ytMount"></div><div class="yt-overlay"><span></span></div>';
+  }
+  if (!metro.playing) setPlayingClass(false);
+}
+
+function ensureYtApi() {
+  if (window.YT && window.YT.Player) { yt.apiReady = true; return; }
+  if (yt.apiLoading) return;
+  yt.apiLoading = true; yt.apiFailed = false;
+  const s = document.createElement('script');
+  s.src = 'https://www.youtube.com/iframe_api';
+  s.onerror = () => {
+    yt.apiLoading = false; yt.apiFailed = true;
+    setYtStatus('Could not reach YouTube. A connection is needed to play a video.', true);
+    render();
+  };
+  document.head.appendChild(s);
+}
+window.onYouTubeIframeAPIReady = () => {
+  yt.apiReady = true; yt.apiLoading = false; yt.apiFailed = false;
+  render();
+};
+
+function syncVideoMount() {
+  const song = curSong();
+  const v = song && song.video ? song.video : null;
+  if (!v) {
+    if (yt.songId || yt.videoId || yt.player || yt.ready) teardownVideoPlayer();
+    else if (yt.host) yt.host.style.display = 'none';
+    return;
+  }
+  ensureYtHost();
+  const same = yt.songId === song.id && yt.videoId === v.id;
+  if (!same) {
+    teardownVideoPlayer();
+    yt.songId = song.id; yt.videoId = v.id;
+    yt.taps = []; yt.tapFit = null;
+    setYtStatus('Loading YouTube video…', false);
+    if (window.YT && window.YT.Player) { yt.apiReady = true; mountYtPlayer(v.id); }
+    else { ensureYtApi(); updateYtOverlay(); }
+  } else if (!yt.player && !yt.ready && !yt.apiFailed) {
+    if (window.YT && window.YT.Player) { yt.apiReady = true; mountYtPlayer(v.id); }
+    else ensureYtApi();
+  }
+}
+
+function ytWriteBpm(beat) {
+  curSong().bpm = clampBpm(60 / beat);
+}
+function ytTempoFitted(v, song, fit) {
+  if (!videoCalibrated(v)) return !!fit;
+  return !!fit || clampBpm(60 / v.beat) === song.bpm;
+}
+
+function ytLoadUrl(value) {
+  const song = curSong();
+  const id = parseVideoId(String(value == null ? '' : value));
+  if (!id) {
+    ui.videoErr = 'That does not look like a YouTube link (or an 11-character video id).';
+    render();
+    return;
+  }
+  ui.videoErr = ''; ui.videoRemoveArm = false; ui.videoDraft = null;
+  const prev = song.video;
+  if (prev && prev.id === id) {
+    if (!yt.ready) teardownVideoPlayer(); // retry loading the same link, keep saved sync
+    changed();
+    return;
+  }
+  stopAllPlayback();
+  song.video = { id };
+  changed();
+}
+
+function ytTapBeat() {
+  const song = curSong(); const v = song && song.video;
+  if (!v) return;
+  if (!yt.ready) { toast(yt.statusErr ? (yt.status || 'Video is not available') : 'Video is still loading…'); return; }
+  if (!yt.playing) { toast('Press Play, then tap on every beat.'); return; }
+  const t = ytNowTime(); if (t == null) return;
+  const last = yt.taps[yt.taps.length - 1];
+  if (last != null) {
+    if (t - last < 0.12) return;
+    if (t - last > 2) yt.taps = [];
+  }
+  yt.taps.push(t);
+  if (yt.taps.length > YT_MAX_TAPS) yt.taps = yt.taps.slice(-YT_MAX_TAPS);
+  const fit = fitBeat(yt.taps);
+  if (fit) {
+    yt.tapFit = fit;
+    if (videoCalibrated(v)) {
+      song.video = { id: v.id, anchor: v.anchor, beat: fit.beat };
+      ytWriteBpm(fit.beat);
+      setYtStatus('Tempo locked, first 1 stays at ' + fmtVideoTime(v.anchor) + '. Nudge if the grid is early or late.', false);
+      changed();
+      return;
+    }
+    setYtStatus('Tempo fitted from ' + yt.taps.length + ' taps. Press “This is the song\'s first 1” on the first 1 to anchor the grid.', false);
+    render();
+    return;
+  }
+  setYtStatus('Tap ' + yt.taps.length + ' — keep tapping every beat.', false);
+  render();
+}
+
+function ytSetFirstOne() {
+  const song = curSong(); const v = song && song.video;
+  if (!v) return;
+  if (!yt.ready) { toast(yt.statusErr ? (yt.status || 'Video is not available') : 'Video is still loading…'); return; }
+  const t = ytNowTime(); if (t == null) return;
+  const hadCal = videoCalibrated(v);
+  const priorFitted = hadCal && clampBpm(60 / v.beat) === song.bpm;
+  const fit = yt.tapFit;
+  const beat = fit ? fit.beat : (hadCal ? v.beat : YT_PLACEHOLDER_BEAT);
+  song.video = { id: v.id, anchor: t, beat };
+  if (fit) ytWriteBpm(beat);
+  setYtStatus('First 1 anchored at ' + fmtVideoTime(t) +
+    (fit || priorFitted ? ' · tempo locked.' : ' · 100 BPM placeholder until taps fit the tempo.'), false);
+  changed();
+}
+
+function ytNudgeBeat(dt) {
+  const song = curSong(); const v = song && song.video;
+  if (!videoCalibrated(v)) return;
+  song.video = { id: v.id, anchor: Math.max(0, v.anchor + dt), beat: v.beat };
+  changed();
+}
+function ytNudgeLen(dt) {
+  const song = curSong(); const v = song && song.video;
+  if (!videoCalibrated(v)) return;
+  const wasFitted = !!yt.tapFit || clampBpm(60 / v.beat) === song.bpm;
+  const beat = Math.min(2, Math.max(0.1, v.beat + dt));
+  song.video = { id: v.id, anchor: v.anchor, beat };
+  if (wasFitted) ytWriteBpm(beat);
+  changed();
+}
+
 function renderTransport(tl) {
-  const s = state.settings; const bpm = curSong().bpm;
+  const s = state.settings; const song = curSong(); const bpm = song.bpm;
+  const videoMode = hasVideo(song);
+  const playing = videoMode ? yt.playing : metro.playing;
   const selPl = ui.sel ? tl.placements.find(p => p.uid === ui.sel) : null;
   // The bar can be hidden by hand to give the timeline more room. A small handle takes its
   // place so it can always be brought back.
   if (s.transportHidden) {
-    return `<button class="transport-show ${metro.playing ? 'is-playing' : ''}" data-a="m-transport" title="Show the player bar" aria-label="Show the player bar" aria-expanded="false"><span class="ts-ico" aria-hidden="true">▴</span> Player${metro.playing ? ' · playing' : ''}</button>`;
+    return `<button class="transport-show ${playing ? 'is-playing' : ''}" data-a="m-transport" title="Show the player bar" aria-label="Show the player bar" aria-expanded="false"><span class="ts-ico" aria-hidden="true">▴</span> Player${playing ? ' · playing' : ''}</button>`;
   }
-  return `<div class="transport ${metro.playing ? 'is-playing' : ''}">
-    <button class="play ${metro.playing ? 'on' : ''}" data-a="m-play" title="Play / stop (Space)" aria-label="Play or stop">${metro.playing ? '■ Stop' : (selPl ? `▶ Play from #${selPl.idx + 1}` : '▶ Play')}</button>
-    <button class="countin ${countInActive() ? 'on' : ''}" data-a="m-count" title="Count-in (C): tap 5, 6, 7, 8, 1 on the beat. The taps set the tempo and playback starts on the 1${selPl ? ` of pattern #${selPl.idx + 1}'s 8-count` : ''}. Pause over 2 s = start over, Esc = cancel." aria-label="Count-in"><span class="ci-lbl">Count-in</span>${COUNT_IN_TAPS.map((n, i) => `<span data-i="${i}" class="${i < ci.taps.length - 1 ? 'done' : i === ci.taps.length - 1 ? 'cur' : ''}">${n}</span>`).join('')}</button>
-    <div class="tgroup" title="This song's tempo">
+  const countInBtn = videoMode ? '' : `<button class="countin ${countInActive() ? 'on' : ''}" data-a="m-count" title="Count-in (C): tap 5, 6, 7, 8, 1 on the beat. The taps set the tempo and playback starts on the 1${selPl ? ` of pattern #${selPl.idx + 1}'s 8-count` : ''}. Pause over 2 s = start over, Esc = cancel." aria-label="Count-in"><span class="ci-lbl">Count-in</span>${COUNT_IN_TAPS.map((n, i) => `<span data-i="${i}" class="${i < ci.taps.length - 1 ? 'done' : i === ci.taps.length - 1 ? 'cur' : ''}">${n}</span>`).join('')}</button>`;
+  const tempoGroup = videoMode
+    ? `<div class="tgroup video-tempo" title="Tempo from the YouTube video calibration"><span class="small muted">Video tempo</span><b>${videoCalibrated(song.video) ? (60 / song.video.beat).toFixed(2) + ' BPM' : '—'}</b></div>`
+    : `<div class="tgroup" title="This song's tempo">
       <button class="sm" data-a="m-bpm-step" data-v="-1" title="-1 BPM" aria-label="Decrease tempo by 1 BPM">−</button>
       <input type="range" id="mBpmRange" min="40" max="220" value="${bpm}" data-a="m-bpm-range" aria-label="Tempo">
       <button class="sm" data-a="m-bpm-step" data-v="1" title="+1 BPM" aria-label="Increase tempo by 1 BPM">+</button>
       <input type="number" id="mBpmNum" min="40" max="220" value="${bpm}" data-a="m-bpm" aria-label="BPM"><span class="lbl-bpm small muted">BPM</span>
       <button class="sm" data-a="m-tap" title="Tap the beat to set this song's tempo">Tap</button>
-    </div>
+    </div>`;
+  const clickOptions = videoMode ? '' : `
+      <label class="chk small" title="Extra click sound on every pattern hit point"><input type="checkbox" data-a="m-hit" ${s.hitSound ? 'checked' : ''}>Hit sound</label>
+      <label class="chk small" title="Slightly higher click on 5s"><input type="checkbox" data-a="m-five" ${s.accentFives ? 'checked' : ''}>Accent 5s</label>
+      <label class="chk small" title="Volume">🔊<input type="range" min="0" max="1" step="0.05" value="${s.volume}" data-a="m-vol" style="width:80px" aria-label="Volume"></label>`;
+  return `<div class="transport ${playing ? 'is-playing' : ''}">
+    <button class="play ${playing ? 'on' : ''}" data-a="m-play" title="Play / stop (Space)" aria-label="Play or stop">${playing ? '■ Stop' : (selPl ? `▶ Play from #${selPl.idx + 1}` : '▶ Play')}</button>
+    ${countInBtn}
+    ${tempoGroup}
     <button class="sm opt-toggle ${ui.opts ? 'on' : ''}" data-a="m-opts" title="Metronome options" aria-label="Metronome options" aria-expanded="${ui.opts ? 'true' : 'false'}">⚙${ui.opts ? '▴' : '▾'}</button>
     <div class="tgroup opts ${ui.opts ? 'open' : ''}">
       <label class="chk small"><input type="checkbox" data-a="m-loop" ${s.loop ? 'checked' : ''}>Loop</label>
-      <label class="chk small"><input type="checkbox" data-a="m-follow" ${s.follow ? 'checked' : ''}>Follow</label>
-      <label class="chk small" title="Extra click sound on every pattern hit point"><input type="checkbox" data-a="m-hit" ${s.hitSound ? 'checked' : ''}>Hit sound</label>
-      <label class="chk small" title="Slightly higher click on 5s"><input type="checkbox" data-a="m-five" ${s.accentFives ? 'checked' : ''}>Accent 5s</label>
-      <label class="chk small" title="Volume">🔊<input type="range" min="0" max="1" step="0.05" value="${s.volume}" data-a="m-vol" style="width:80px" aria-label="Volume"></label>
+      <label class="chk small"><input type="checkbox" data-a="m-follow" ${s.follow ? 'checked' : ''}>Follow</label>${clickOptions}
     </div>
     <div class="mpos" id="mPos"></div>
-    ${metro.playing ? '<span class="small muted seekhint">Click a beat to jump</span>' : ''}
+    ${playing ? '<span class="small muted seekhint">Click a beat to jump</span>' : ''}
     <button class="sm transport-hide" data-a="m-transport" title="Hide the player bar" aria-label="Hide the player bar" aria-expanded="true"><span class="hide-lbl">Hide </span>▾</button>
   </div>`;
 }
@@ -1231,9 +1801,10 @@ function doImport() {
   const mode = (document.querySelector('input[name=impMode]:checked') || {}).value;
   let d; try { d = JSON.parse(txt); } catch (e) { toast('Invalid JSON'); return; }
   if (!importKind(d)) { toast('This file is not a planner export'); return; }
-  if (metro.playing) metroStop();
+  stopAllPlayback();
   const msg = importPayload(d, mode);
-  if (!msg) return;
+  if (!msg) { render(); return; }
+  ui.videoDraft = null; ui.videoErr = ''; ui.videoRemoveArm = false;
   closeModal(); ui.sel = null; changed(); toast(msg);
 }
 /* ---------- EVENTS ---------- */
@@ -1241,7 +1812,15 @@ function findItem(u) { const c = curChoreo(); const i = c.items.findIndex(x => x
 
 document.addEventListener('click', ev => {
   // Clicks on beats while playing (or right after a seek) only seek; they don't select patterns.
-  if (ev.target.closest('.cell[data-g]') && (metro.playing || performance.now() - lastSeek < 800)) return;
+  const cellAtClick = ev.target.closest('.cell[data-g]');
+  if (cellAtClick) {
+    // Swallow the click that follows a pointerdown seek while playing.
+    if (performance.now() - lastSeek < 800) { lastSeek = 0; return; }
+    const canSync = hasVideo(curSong()) ? videoCalibrated(curSong().video) : true;
+    if (playbackActive() && canSync) return;
+    // Stopped video-backed song with a calibration: seek the paused video to that beat.
+    if (hasVideo(curSong()) && !yt.playing && videoCalibrated(curSong().video)) ytSeekG(+cellAtClick.dataset.g);
+  }
   const el = ev.target.closest('[data-a]');
   if (ui.menu && !ev.target.closest('.menuwrap')) { ui.menu = false; render(); }
   if (!el) return;
@@ -1251,6 +1830,7 @@ document.addEventListener('click', ev => {
   if (a !== 'reset' && ui.resetArm) { ui.resetArm = false; }
   if (a !== 'choreo-fill' && ui.fillArm) { ui.fillArm = false; render(); }
   if (a !== 'choreo-clear' && ui.choreoClearArm) { ui.choreoClearArm = false; render(); }
+  if (a !== 'yt-remove' && ui.videoRemoveArm) { ui.videoRemoveArm = false; }
   switch (a) {
     case 'tab': {
       const was = ui.tab; ui.tab = el.dataset.v;
@@ -1306,13 +1886,13 @@ document.addEventListener('click', ev => {
     case 'choreo-clear':
       if (!ui.choreoClearArm) { ui.choreoClearArm = true; render(); break; }
       ui.choreoClearArm = false; choreo.items = []; ui.sel = null; changed(); toast('Choreography cleared'); break;
-    case 'choreo-new': { const n = { id: uid(), name: 'Choreography ' + (state.choreographies.length + 1), start: 1, items: [] }; state.choreographies.push(n); state.currentChoreo = n.id; ui.sel = null; changed(); break; }
-    case 'choreo-dup': { const n = JSON.parse(JSON.stringify(choreo)); n.id = uid(); n.name = choreo.name + ' (copy)'; n.items.forEach(it => it.uid = uid()); state.choreographies.push(n); state.currentChoreo = n.id; changed(); break; }
+    case 'choreo-new': { stopAllPlayback(); const n = { id: uid(), name: 'Choreography ' + (state.choreographies.length + 1), start: 1, items: [] }; state.choreographies.push(n); state.currentChoreo = n.id; ui.sel = null; changed(); break; }
+    case 'choreo-dup': { stopAllPlayback(); const n = JSON.parse(JSON.stringify(choreo)); n.id = uid(); n.name = choreo.name + ' (copy)'; n.items.forEach(it => it.uid = uid()); state.choreographies.push(n); state.currentChoreo = n.id; changed(); break; }
     case 'choreo-ren': ui.choreoRenaming = true; render(); setTimeout(() => { const i = document.getElementById('choreoRenameInp'); if (i) { i.focus(); i.select(); } }, 0); break;
     case 'choreo-ren-ok': { const i = document.getElementById('choreoRenameInp'); if (i && i.value.trim()) choreo.name = i.value.trim(); ui.choreoRenaming = false; changed(); break; }
     case 'choreo-del':
       if (!ui.delChoreoArm) { ui.delChoreoArm = true; render(); break; }
-      ui.delChoreoArm = false;
+      ui.delChoreoArm = false; stopAllPlayback();
       if (state.choreographies.length <= 1) { choreo.items = []; choreo.name = 'Choreography 1'; }
       else { state.choreographies = state.choreographies.filter(x => x.id !== choreo.id); state.currentChoreo = state.choreographies[0].id; }
       ui.sel = null; changed(); break;
@@ -1326,30 +1906,48 @@ document.addEventListener('click', ev => {
       const v = el.dataset.v; const ph = () => ({ len: 32 });
       curSong().sections = v === '4' ? [ph(), ph(), ph(), ph()] : Array.from({ length: 8 }, ph);
       changed(); break; }
-    case 'song-new': { const song = { id: uid(), name: 'Song ' + (state.songs.length + 1), bpm: curSong().bpm, sections: [1, 2, 3, 4].map(() => ({ len: 32 })) }; state.songs.push(song); state.currentSong = song.id; ui.songRenaming = false; changed(); break; }
+    case 'song-new': { stopAllPlayback(); const song = { id: uid(), name: 'Song ' + (state.songs.length + 1), bpm: curSong().bpm, sections: [1, 2, 3, 4].map(() => ({ len: 32 })) }; state.songs.push(song); state.currentSong = song.id; ui.songRenaming = false; ui.videoDraft = null; ui.videoErr = ''; ui.videoRemoveArm = false; changed(); break; }
     case 'song-dup': {
+      stopAllPlayback();
       const song = JSON.parse(JSON.stringify(curSong()));
       song.id = uid(); song.name = curSong().name + ' (copy)';
-      state.songs.push(song); state.currentSong = song.id; ui.songRenaming = false; changed(); break; }
+      state.songs.push(song); state.currentSong = song.id; ui.songRenaming = false; ui.videoDraft = null; ui.videoErr = ''; ui.videoRemoveArm = false; changed(); break; }
     case 'song-ren': ui.tab = 'song'; ui.songRenaming = true; render(); setTimeout(() => { const i = document.getElementById('songRenameInp'); if (i) { i.focus(); i.select(); } }, 0); break;
     case 'song-ren-ok': { const i = document.getElementById('songRenameInp'); if (i && i.value.trim()) curSong().name = i.value.trim(); ui.songRenaming = false; changed(); break; }
     case 'song-ren-cancel': ui.songRenaming = false; render(); break;
     case 'song-del':
       if (!ui.delSongArm) { ui.delSongArm = true; render(); break; }
-      ui.delSongArm = false;
-      if (state.songs.length <= 1) { const song = curSong(); song.name = 'Song 1'; song.sections = [{ len: 32 }]; }
+      ui.delSongArm = false; stopAllPlayback();
+      if (state.songs.length <= 1) { const song = curSong(); song.name = 'Song 1'; song.sections = [{ len: 32 }]; delete song.video; }
       else { state.songs = state.songs.filter(x => x.id !== state.currentSong); state.currentSong = state.songs[0].id; }
-      ui.songRenaming = false; changed(); break;
+      ui.songRenaming = false; ui.videoDraft = null; ui.videoErr = ''; ui.videoRemoveArm = false; changed(); break;
     case 'song-exp': exportPayload('Export song structure', `wcs-song-${slug(curSong().name)}.json`, songBundle(curSong())); break;
     case 'reset':
       if (!ui.resetArm) { ui.resetArm = true; render(); break; }
-      ui.resetArm = false; ui.menu = false; state = defaultState(); ui.sel = null; ui.songRenaming = false; ui.choreoRenaming = false; changed(); toast('Reset to defaults'); break;
+      ui.resetArm = false; ui.menu = false; stopAllPlayback(); state = defaultState(); ui.sel = null; ui.songRenaming = false; ui.choreoRenaming = false; ui.videoDraft = null; ui.videoErr = ''; ui.videoRemoveArm = false; changed(); toast('Reset to defaults'); break;
+    case 'yt-load':
+      ytLoadUrl(document.getElementById('ytUrl') ? document.getElementById('ytUrl').value : (ui.videoDraft ? ui.videoDraft.value : ''));
+      break;
+    case 'yt-remove':
+      if (!ui.videoRemoveArm) { ui.videoRemoveArm = true; render(); break; }
+      ui.videoRemoveArm = false;
+      stopAllPlayback();
+      delete curSong().video;
+      ui.videoDraft = null; ui.videoErr = '';
+      changed(); toast('Video removed · using metronome');
+      break;
+    case 'yt-tap':
+      if (ev.detail > 0 && performance.now() - lastPress < 1500) break;
+      ytTapBeat(); break;
+    case 'yt-anchor': ytSetFirstOne(); break;
+    case 'yt-nudge-beat': ytNudgeBeat(+el.dataset.v); break;
+    case 'yt-nudge-len': ytNudgeLen(+el.dataset.v); break;
     case 'm-play': case 'm-tap': case 'm-count':
       // Pointer presses are handled on pointerdown (see PRESS_ACTIONS). Only keyboard
       // activation (Enter/Space on the focused button, ev.detail === 0) gets here.
       unlockAudio();
       if (ev.detail > 0 && performance.now() - lastPress < 1500) break;
-      if (a === 'm-play') metroToggle(); else if (a === 'm-count') metroCountIn(); else tapTempo();
+      if (a === 'm-play') togglePlayback(); else if (a === 'm-count') metroCountIn(); else tapTempo();
       break;
     case 'm-bpm-step': setBpm(curSong().bpm + (+el.dataset.v)); break;
     case 'menu': ui.menu = !ui.menu; render(); break;
@@ -1424,8 +2022,17 @@ document.addEventListener('click', ev => {
 
 document.addEventListener('change', ev => {
   const el = ev.target;
-  if (el.id === 'songSel') { state.currentSong = el.value; ui.sel = null; ui.songRenaming = false; changed(); if (metro.playing) metroRestart(); return; }
-  if (el.id === 'choreoSel') { state.currentChoreo = el.value; ui.sel = null; ui.choreoRenaming = false; ui.choreoClearArm = false; ui.fillArm = false; changed(); return; }
+  if (el.id === 'songSel') {
+    stopAllPlayback();
+    state.currentSong = el.value; ui.sel = null; ui.songRenaming = false;
+    ui.videoDraft = null; ui.videoErr = ''; ui.videoRemoveArm = false;
+    changed(); return;
+  }
+  if (el.id === 'choreoSel') {
+    stopAllPlayback();
+    state.currentChoreo = el.value; ui.sel = null; ui.choreoRenaming = false; ui.choreoClearArm = false; ui.fillArm = false;
+    changed(); return;
+  }
   const a = el.dataset.a; if (!a) return;
   if (a === 'choreo-start') { curChoreo().start = Math.max(1, Math.min(512, +el.value || 1)); changed(); }
   else if (a === 'sec-len') { curSong().sections[+el.dataset.i].len = Math.max(1, Math.min(128, +el.value || 8)); changed(); }
@@ -1446,13 +2053,19 @@ document.addEventListener('change', ev => {
 });
 /* Play and Tap react on press (pointerdown), not on release, so starting and tapping are
    in time with the moment the button goes down. */
-const PRESS_ACTIONS = { 'm-play': () => metroToggle(), 'm-count': () => metroCountIn(), 'm-tap': () => tapTempo() };
+const PRESS_ACTIONS = { 'm-play': () => togglePlayback(), 'm-count': () => metroCountIn(), 'm-tap': () => tapTempo(), 'yt-tap': () => ytTapBeat() };
 let lastPress = 0, lastSeek = 0;
 document.addEventListener('pointerdown', ev => {
   if (ev.button !== 0) return;
   // While playing, pressing a beat in the timeline jumps playback there.
-  const cell = metro.playing && ev.target.closest && ev.target.closest('.cell[data-g]');
-  if (cell) { ev.preventDefault(); lastSeek = performance.now(); metroSeek(+cell.dataset.g); return; }
+  const cell = ev.target.closest && ev.target.closest('.cell[data-g]');
+  const videoMode = hasVideo(curSong());
+  const canSeek = cell && playbackActive() && (!videoMode || videoCalibrated(curSong().video));
+  if (canSeek) {
+    ev.preventDefault(); lastSeek = performance.now();
+    if (videoMode) ytSeekG(+cell.dataset.g); else metroSeek(+cell.dataset.g);
+    return;
+  }
   const el = ev.target.closest && ev.target.closest('[data-a]');
   if (!el || !PRESS_ACTIONS[el.dataset.a]) return;
   lastPress = performance.now();
@@ -1470,6 +2083,7 @@ document.addEventListener('input', ev => {
   }
   if (a === 'm-vol') { state.settings.volume = +el.value; if (metro.master) metro.master.gain.value = state.settings.volume; }
   else if (a === 'm-bpm-range') { curSong().bpm = clampBpm(el.value); const n = document.getElementById('mBpmNum'); if (n) n.value = curSong().bpm; }
+  else if (a === 'yt-url') { ui.videoDraft = { songId: curSong().id, value: el.value }; ui.videoErr = ''; }
 });
 document.addEventListener('change', ev => { if (ev.target.dataset && ev.target.dataset.a === 'm-bpm-range') { setBpm(ev.target.value); } });
 document.addEventListener('keydown', ev => {
@@ -1478,12 +2092,23 @@ document.addEventListener('keydown', ev => {
     if (ui.menu) { ui.menu = false; render(); }
     syncReportFields(); closeModal(); if (countInActive()) resetCountIn(false);
   }
-  if ((ev.code === 'Space' || ev.key === ' ') && !ev.target.closest('input, textarea, select, button, [contenteditable]') && !document.querySelector('#modal-root .ov')) {
-    ev.preventDefault(); metroToggle();
+  const modalOpen = !!document.querySelector('#modal-root .ov');
+  const inField = ev.target.closest('input, textarea, select, [contenteditable]');
+  if ((ev.code === 'Space' || ev.key === ' ') && !ev.target.closest('input, textarea, select, button, [contenteditable]') && !modalOpen) {
+    ev.preventDefault(); togglePlayback();
   }
   if ((ev.key === 'c' || ev.key === 'C') && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.repeat &&
-      !ev.target.closest('input, textarea, select, [contenteditable]') && !document.querySelector('#modal-root .ov')) {
+      !inField && !modalOpen && !hasVideo(curSong())) {
     ev.preventDefault(); metroCountIn();
+  }
+  if (ev.key === 'Enter' && ev.target.id === 'ytUrl') { ev.preventDefault(); ytLoadUrl(ev.target.value); return; }
+  if ((ev.key === 't' || ev.key === 'T') && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.repeat &&
+      !inField && !modalOpen && hasVideo(curSong())) {
+    ev.preventDefault(); ytTapBeat(); return;
+  }
+  if (ev.key === '1' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.repeat &&
+      !inField && !modalOpen && hasVideo(curSong())) {
+    ev.preventDefault(); ytSetFirstOne(); return;
   }
   if (ev.key === 'Enter' && ev.target.id === 'choreoRenameInp') document.querySelector('[data-a="choreo-ren-ok"]').click();
   if (ev.key === 'Enter' && ev.target.id === 'songRenameInp') document.querySelector('[data-a="song-ren-ok"]').click();

@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildMusic, computeTimeline, planChoreography, targetOf, autoSectionNames } = require('../src/logic.js');
+const { parseVideoId, fitBeat, videoTimeAt, videoCountAt, cleanVideo } = require('../src/logic.js');
 const { ISSUE_REPO, ISSUE_URL_MAX, issueLabel, issueTemplate, issueNewUrl, buildIssueReport } = require('../src/logic.js');
 
 const PM = {
@@ -256,6 +257,75 @@ test('play range extends past the song when the choreography is longer', () => {
   const tl = computeTimeline(choreo, PM);
   const m = buildMusic(song, tl.endG);
   assert.equal(playRange('song', m, tl, choreo, 32).end, 64);
+});
+
+test('parseVideoId accepts the usual YouTube link shapes', () => {
+  const id = 'dQw4w9WgXcQ';
+  for (const s of [
+    id,
+    'https://www.youtube.com/watch?v=' + id,
+    'https://www.youtube.com/watch?list=x&v=' + id + '&t=42s',
+    'http://m.youtube.com/watch?v=' + id,
+    'https://music.youtube.com/watch?v=' + id,
+    'https://youtu.be/' + id,
+    'https://youtu.be/' + id + '?t=30',
+    'youtube.com/watch?v=' + id,
+    'https://www.youtube.com/embed/' + id,
+    'https://www.youtube.com/shorts/' + id,
+    'https://www.youtube.com/live/' + id,
+  ]) assert.equal(parseVideoId(s), id, s);
+  assert.equal(parseVideoId('https://vimeo.com/12345'), null);
+  assert.equal(parseVideoId('https://www.youtube.com/watch?v=short'), null);
+  assert.equal(parseVideoId(''), null);
+  assert.equal(parseVideoId(42), null);
+});
+
+test('fitBeat recovers tempo and phase from clean taps', () => {
+  const beat = 0.5; // 120 bpm
+  const beat0 = 3.25;
+  const taps = Array.from({ length: 8 }, (_, i) => beat0 + i * beat);
+  const fit = fitBeat(taps);
+  assert.equal(fit.beat, beat);
+  assert.equal(fit.beat0, beat0);
+  assert.equal(fit.bpm, 120);
+  assert.equal(fit.rms, 0);
+  assert.equal(fit.taps, 8);
+  assert.equal(fitBeat([1]), null);
+  assert.equal(fitBeat([1, 1, 1]), null); // no tempo
+});
+
+test('fitBeat averages tapping jitter', () => {
+  const beat = 0.5;
+  const jitter = [0, 0.03, -0.02, 0.01, -0.03, 0.02, 0, -0.01];
+  const taps = jitter.map((j, i) => 1 + i * beat + j);
+  const fit = fitBeat(taps);
+  assert.ok(Math.abs(fit.beat - beat) < 0.004, 'beat ' + fit.beat);
+  assert.ok(fit.rms < 0.03);
+});
+
+test('videoTimeAt / videoCountAt map song counts to the video clock', () => {
+  const video = { id: 'dQw4w9WgXcQ', anchor: 2.214, beat: 0.5 };
+  assert.equal(videoTimeAt(video, 0), 2.214);
+  assert.equal(videoTimeAt(video, 8), 6.214);
+  assert.equal(videoCountAt(2.214, video), 0);
+  assert.equal(videoCountAt(2.713, video), 0);
+  assert.equal(videoCountAt(2.714, video), 1);
+  assert.equal(videoCountAt(1.214, video), -2); // lead-in before the first 1
+});
+
+test('cleanVideo validates ids and calibration independently', () => {
+  const id = 'dQw4w9WgXcQ';
+  assert.deepEqual(cleanVideo({ id }), { id });
+  assert.deepEqual(cleanVideo({ id, anchor: 2.5, beat: 0.5338 }), { id, anchor: 2.5, beat: 0.5338 });
+  assert.equal(cleanVideo(null), null);
+  assert.equal(cleanVideo({ id: 'short' }), null);
+  assert.deepEqual(cleanVideo({ id: 'https://youtu.be/' + id }), { id }); // URLs in id are normalized to the bare id
+  // Bad calibration is dropped, but the valid link survives so the video still loads.
+  assert.deepEqual(cleanVideo({ id, anchor: -1, beat: 0.5 }), { id });
+  assert.deepEqual(cleanVideo({ id, anchor: 2, beat: 0.05 }), { id });
+  assert.deepEqual(cleanVideo({ id, anchor: 2, beat: 2.5 }), { id });
+  assert.deepEqual(cleanVideo({ id, anchor: '2', beat: 0.5 }), { id });
+  assert.deepEqual(cleanVideo({ id, anchor: 2, beat: Infinity }), { id });
 });
 
 test('issue labels and templates: bug vs feature', () => {

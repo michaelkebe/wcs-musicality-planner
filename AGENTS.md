@@ -68,6 +68,12 @@ CHANGELOG.md       Release notes (Keep a Changelog). New entries go under "Unrel
 - **Hit point**: a pattern count listed in `pattern.hits`. It's a *hit* when the song count where it lands has a
   target. A hit point can be `skipped` (e.g. the 1 after an R&G), in which case `g` is `null`.
 - `choreo.start` (1-based) moves the whole choreography on the timeline.
+- **Video-backed song**: a song may optionally carry `video: { id, anchor?, beat? }`. Sections stay
+  authoritative for targets; the video only supplies the clock. `anchor` is the video time in seconds of
+  song count 1 (`g = 0`), `beat` is seconds per count (so `t(g) = anchor + g * beat`). `id` alone means
+  linked but not calibrated yet. When calibrated, the fitted tempo also overwrites the song's rounded
+  `bpm` as fallback (the 100 BPM placeholder does not). There is no `origin`/`phrase0` and no phrase-change
+  calibration button; the spike's `P` is intentionally gone.
 
 ### `logic.js` API
 
@@ -99,6 +105,12 @@ issueNewUrl(repo?)              -> plain GitHub new-issue URL
 buildIssueReport(opts)          -> { type, label, title, body, copyText, url, fallbackUrl, tooLong }
                                 (opts: repo, type, title, description, env/includeEnv,
                                  context/includeContext, backup/includeBackup, maxUrlLength)
+parseVideoId(input)             -> 11-char YouTube id or null (bare id, watch/youtu.be/shorts/live/embed/music links)
+fitBeat(times)                  -> { beat, beat0, bpm, rms, taps } | null (least-squares beat fit, 0.1–2 s slope)
+videoTimeAt(video, g)           -> video seconds of song count g (0-based, negative = lead-in)
+videoCountAt(t, video)          -> floor song count at a video time (can be negative)
+cleanVideo(v)                   -> { id, anchor?, beat? } | null (validates untrusted imports; bad calibration
+                                   keeps the id as a link-only video)
 ```
 
 `logic.js` is loaded with a plain `<script>` tag (functions become globals) **and** `require`d by the tests via
@@ -211,11 +223,11 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
 {
   version: 4,
   patterns:  [{ id, name, len, hits: [3, 5], color: '#rrggbb', note }],
-  songs:     [{ id, name, bpm, sections: [{ len, name? }] }],
+  songs:     [{ id, name, bpm, sections: [{ len, name? }], video?: { id, anchor?, beat? } }],
   choreographies: [{ id, name, start, items: [{ uid, pid, rg, ext }] }],   // pid -> patterns[].id
   currentChoreo: '<choreography id>',
   currentSong: '<song id>',
-  settings:  { showFives, onlyTargets, volume, loop, follow, hitSound, accentFives }
+  settings:  { showFives, onlyTargets, volume, loop, follow, hitSound, accentFives, transportHidden }
 }
 ```
 
@@ -274,8 +286,48 @@ Besides the everything file (`wcs-musicality.json`), each item can be saved on i
 - Clipboard: `navigator.clipboard.writeText` with a hidden-textarea `execCommand('copy')`
   fallback (the app also works from `file://`).
 - The GitHub link is opened with an `<a target="_blank" rel="noopener">` click only after the
-  user presses **Open GitHub issue**. This is the documented exception to “no network calls”:
-  the app itself makes no requests.
+  user presses **Open GitHub issue**.
+
+### YouTube video songs (`app.js`, section `YOUTUBE VIDEO`)
+
+- A song's optional `video` field is validated by `cleanVideo()` in `normalize()` (valid id alone is kept;
+  bad calibration is dropped). It round-trips through autosave, all exports and single-song export/import;
+  version stays 4. Sections remain authoritative for targets; the video supplies only `anchor` (video seconds
+  of song count 1) and `beat` (seconds per count). `videoTimeAt` / `videoCountAt` map between `g` and video
+  time. Never add the spike's `origin`/`phrase0` or a phrase-calibration button back.
+- Network exception: when a video-backed song is active (including on startup if it is `currentSong`), the app
+  loads `https://www.youtube.com/iframe_api` and mounts a YouTube iframe player. Non-video songs stay fully
+  offline. Document this in Help/README when touching it. No other runtime requests are made (the issue link
+  stays user-initiated).
+- The player iframe must survive full `#app` re-renders: `ytHost` lives on `document.body` and is positioned
+  absolutely over the visible `.yt-slot` (`positionYtHost`, also called from `updateViewportMetrics`). Desktop
+  shows the slot at the top of the Timeline panel; on narrow screens the Song tab has its own `.yt-slot-side`
+  so calibration controls and video can be on screen together. Never append the iframe into `#app`.
+- Player lifecycle lives in `syncVideoMount()` (called at the start of `render()`): switching song/video id
+  tears down and remounts; `window.onYouTubeIframeAPIReady` calls `render()`; callbacks guard with
+  `yt.player !== player` so destroyed players' events are ignored. `mountYtPlayer` recreates a fresh
+  `#ytMount` div. Errors 2/5/100/101/150 and script load failure set plain-text status; the song stays editable.
+- Transport: `togglePlayback()` picks video vs metronome. Video-backed songs hide Count-in and click-only
+  options (Hit sound, Accent 5s, Volume); BPM slider/number/Tap are replaced by read-only video tempo. Play
+  starts the video from its beginning (video time 0, including any lead-in before `anchor`) unless a pattern is
+  selected, in which case it starts at that pattern's count; uncalibrated Play also seeks to video time 0.
+  While before song count 1 `applyNow` shows `Lead-in · first 1 at …`. `handleYtState` drives `yt.playing`;
+  `videoTick` (rAF) extrapolates `getCurrentTime()` between coarse reads (`ytNowTime`), updates `#ytVt`, moves
+  the playhead/cell/chip via `applyNow`, loops by seeking back to video time 0 when `settings.loop` is on, and
+  pauses at the timeline end otherwise. `ytSeek(t,false)` suppresses/re-pauses a cued player that starts on
+  `seekTo`. Playback rate is forced back to 1×.
+- Stopped cell click: selects the pattern as before and seeks the paused video when calibrated; while playing,
+  pointerdown seeks immediately. `ytSeekG` keeps paused vs playing state.
+- Calibration in the Song tab: link field (`Load`, `Remove` armed), `Tap the beat (T)` on pointerdown, `This is
+  the song's first 1 (1)` exact video time (100 BPM placeholder beat 0.6 if no fit yet), Beat ±20 ms shifts
+  anchor, Length ±1/±0.1 ms changes beat. Taps (rolling 24, min gap 0.12 s, resets after 2 s gap) and fit
+  result live in `yt.taps` / `yt.tapFit` only for the session; before anchoring they are kept transiently and
+  `1` applies the fitted beat. Fitted tempo (from taps or later length nudges) writes rounded `song.bpm` via
+  `clampBpm`; placeholder nudges do not. `T` and `1` shortcuts ignore form fields and open modals; no Back 4
+  counts button (intentionally omitted).
+- Any song/choreography switch, link change or video removal calls `stopAllPlayback()` (stops metronome and
+  video, cancels count-in); editing sections/patterns/choreography while playing keeps video running. Removing
+  the video clears `song.video` and leaves the last rounded `bpm` for metronome mode.
 
 ### Persistence & loading order (`loadInitial`)
 
@@ -286,8 +338,9 @@ Besides the everything file (`wcs-musicality.json`), each item can be saved on i
 
 `DEFAULT_PATTERNS`, `DEFAULT_SONGS` and `DEFAULT_CHOREOGRAPHIES` (top of `app.js`) are curated by the
 maintainer: names, lengths, hit points/sections, tempos and **fixed IDs**. Don't change them on your own, since
-exported files reference the IDs. `defaultState()` selects "Devil in a Dress" (`currentSong`) and
-"Classic 6-6-6-8" (`currentChoreo`). The logic tests mirror the pattern lengths/hits, so update them together.
+exported files reference the IDs. `defaultState()` selects "Devil in a Dress - Teddy Swims" (`currentSong`)
+and "Classic 6-6-6-8" (`currentChoreo`). Both default songs are video-backed (`Dig Deep - Mazde` and
+`Devil in a Dress - Teddy Swims`). The logic tests mirror the pattern lengths/hits, so update them together.
 
 The build produces **one self-contained file** so the app works offline from `file://`. Don't split the build
 output into multiple files or load external resources (CDNs, fonts) at runtime.
@@ -330,6 +383,11 @@ Don't bump `version`, commit release metadata or create tags unless the maintain
   `dist/index.html` and check: metronome play/stop/Space, click-to-seek while playing, playhead and follow, tempo changes while playing,
   add/reorder/delete patterns, R&G/Ext toggles, song sections, pattern editor,
   export → import round trip, reload (autosave), and a legacy "Save app + data" file still opens with its data.
+  For video changes, check: load a link, auto-load on song switch/startup, anchor paused, tap (also before
+  anchoring), phrase/section targets unchanged, nudges, click-to-seek paused and playing, Space, Loop/end,
+  song/choreography switch stops playback, remove video returns to metronome, export/import round-trip of
+  `video`, a legacy file without `video` still opens, narrow 390px layout with Song tab calibration, and a
+  no-video song still uses the metronome unchanged.
   For theme changes, check System on a light and on a dark OS, a pinned Light/Dark on the opposite OS, the
   count-in and player bar in dark mode, and the phone header at 390px wide (the title must not be clipped).
 
@@ -339,10 +397,10 @@ Don't bump `version`, commit release metadata or create tags unless the maintain
   *Rock & Go (R&G)*, *extension (Ext)*, *8-count*, *anchor*.
 - Keep the app accessible on phones (layout collapses at 900px, see the narrow-layout note above). Test
   narrow widths and, when touching the transport, both the stopped and playing/Options-open heights.
-- No tracking, analytics or network calls. The one exception is user-initiated: the bug-report
-  dialog opens a pre-filled GitHub issue URL (or the plain new-issue page) in a new tab when the
-  user clicks **Open GitHub issue**; the app itself makes no requests (no fetch/XHR, no external
-  scripts, fonts or other runtime resources).
+- No tracking or analytics. Network exceptions: (1) the bug-report dialog opens a pre-filled GitHub issue
+  URL in a new tab when the user clicks **Open GitHub issue**; (2) video-backed songs load YouTube's
+  `iframe_api` script and player automatically when the song is active (user-approved exception). Songs
+  without a video make no runtime requests; do not add any other external scripts, fonts or resources.
 - Small focused commits with clear messages. Update `README.md` (user-facing) and this file (architecture,
   conventions) when you change behavior or structure. User-facing changes get a line under
   `## [Unreleased]` in `CHANGELOG.md` (the release script dates that section).
@@ -352,4 +410,5 @@ Don't bump `version`, commit release metadata or create tags unless the maintain
 
 - **Solver**: suggest pattern combinations for a chosen hit point on a chosen target count (`planChoreography` / "Fill for phrases" already targets every phrase change).
 - Optional spoken/automatic count-in as a separate setting (recorded samples; speechSynthesis timing is too unreliable).
-- **Real music**: load an audio file, tap or detect the beat grid and phrases, play along instead of the metronome.
+- **Real music**: load an audio file, tap or detect the beat grid and phrases, play along instead of the metronome
+  (YouTube video-backed songs are implemented; `spikes/ytclock/` stays as the original design reference).

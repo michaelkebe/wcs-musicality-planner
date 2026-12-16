@@ -319,6 +319,79 @@ function seekTarget(range, g) {
   return g;
 }
 
+/* ---------- YouTube video timing ----------
+   Pure helpers for a song backed by a YouTube video. The video sync stores the video id,
+   the video time of song count 1 (anchor, seconds) and seconds per beat (beat). Unlike the
+   spike's grid, phrase changes and small 1s still come from the song sections in buildMusic. */
+
+function parseVideoId(input) {
+  if (typeof input !== 'string') return null;
+  let s = input.trim();
+  if (!s) return null;
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+  if (!/^[a-z]+:\/\//i.test(s)) s = 'https://' + s.replace(/^\/+/, '');
+  let u;
+  try { u = new URL(s); } catch { return null; }
+  const host = u.hostname.replace(/^www\.|^m\.|^music\./, '');
+  let id = null;
+  if (host === 'youtu.be') {
+    id = u.pathname.split('/').filter(Boolean)[0];
+  } else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    const parts = u.pathname.split('/').filter(Boolean);
+    if (parts[0] === 'watch') id = u.searchParams.get('v');
+    else if (['embed', 'shorts', 'live', 'v', 'e'].includes(parts[0])) id = parts[1];
+  }
+  return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+}
+
+// times: video times (seconds) of consecutive beats, oldest first.
+// Least-squares fit of time = beat0 + k * beat. Returns null until there are 2 taps.
+function fitBeat(times) {
+  const n = Array.isArray(times) ? times.length : 0;
+  if (n < 2) return null;
+  let sk = 0, st = 0;
+  for (let i = 0; i < n; i++) { sk += i; st += times[i]; }
+  const kbar = sk / n, tbar = st / n;
+  let num = 0, den = 0;
+  for (let i = 0; i < n; i++) {
+    num += (i - kbar) * (times[i] - tbar);
+    den += (i - kbar) * (i - kbar);
+  }
+  const beat = num / den;
+  if (!(beat > 0.1 && beat < 2)) return null;
+  const beat0 = tbar - beat * kbar;
+  let sq = 0;
+  for (let i = 0; i < n; i++) {
+    const e = times[i] - (beat0 + beat * i);
+    sq += e * e;
+  }
+  return { beat, beat0, bpm: 60 / beat, rms: Math.sqrt(sq / n), taps: n };
+}
+
+// Video time (seconds) of song count g (0-based; negative counts are lead-in beats).
+function videoTimeAt(video, g) {
+  return video.anchor + g * video.beat;
+}
+
+// Song count (0-based, can be negative before the anchored first 1) at a video time.
+function videoCountAt(t, video) {
+  return Math.floor((t - video.anchor) / video.beat);
+}
+
+// Validates an untrusted video object from imports/embedded data. A valid id alone
+// (link loaded, not calibrated yet) is kept; invalid calibration is dropped but the id stays.
+function cleanVideo(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const id = parseVideoId(typeof v.id === 'string' ? v.id : '');
+  if (!id) return null;
+  const anchor = typeof v.anchor === 'number' ? v.anchor : NaN;
+  const beat = typeof v.beat === 'number' ? v.beat : NaN;
+  if (Number.isFinite(anchor) && anchor >= 0 && Number.isFinite(beat) && beat >= 0.1 && beat <= 2) {
+    return { id, anchor, beat };
+  }
+  return { id };
+}
+
 /* Bug reports / feature requests. These build the same title, markdown body and
    pre-filled GitHub issue URL the app uses; no network access happens here. */
 const ISSUE_REPO = 'michaelkebe/wcs-musicality-planner';
@@ -365,5 +438,5 @@ function buildIssueReport(opts) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { autoSectionNames, buildMusic, computeTimeline, planChoreography, targetOf, beatFeel, clickKind, displayEnd, playRange, seekTarget, COUNT_IN_TAPS, COUNT_IN_TIMEOUT_MS, COUNT_IN_MIN_GAP_MS, countInBpm, countInTarget, ISSUE_REPO, ISSUE_URL_MAX, issueLabel, issueTemplate, issueNewUrl, buildIssueReport };
+  module.exports = { autoSectionNames, buildMusic, computeTimeline, planChoreography, targetOf, beatFeel, clickKind, displayEnd, playRange, seekTarget, COUNT_IN_TAPS, COUNT_IN_TIMEOUT_MS, COUNT_IN_MIN_GAP_MS, countInBpm, countInTarget, parseVideoId, fitBeat, videoTimeAt, videoCountAt, cleanVideo, ISSUE_REPO, ISSUE_URL_MAX, issueLabel, issueTemplate, issueNewUrl, buildIssueReport };
 }
