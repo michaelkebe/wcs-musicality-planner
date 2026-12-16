@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-16
+
 ### Added
 
 - YouTube video songs: link a YouTube video to a song in the Song tab. The video id and its
