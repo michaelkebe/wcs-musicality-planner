@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YouTube phrase clock — proof of concept</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #12161f;
+    --panel: #1a202c;
+    --line: #2a3244;
+    --text: #e8ecf4;
+    --mut: #93a0b8;
+    --gold: #e8b44a;
+    --accent: #6f8fd6;
+    --down: #ffffff0d;
+    --up: #ffffff03;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px;
+    background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  h1 { font-size: 18px; margin: 0 0 2px; }
+  .sub { color: var(--mut); font-size: 13px; margin-bottom: 16px; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .top {
+    display: grid; grid-template-columns: minmax(0,1fr) 380px; gap: 14px; align-items: start;
+    position: sticky; top: 0; z-index: 20;
+    background: var(--bg);
+    padding: 12px 0 14px;
+    margin-top: -12px;
+    box-shadow: 0 1px 0 var(--line), 0 12px 16px -12px #000c;
+  }
+  @media (min-width: 861px) {
+    .frame { max-height: 50vh; }
+    .top .panel { max-height: calc(58vh + 12px); overflow-y: auto; padding: 10px 12px; }
+    .top .panel .kv { padding: 1px 0; }
+    .top .panel .row { gap: 8px; }
+    .top .panel button { padding: 6px 11px; }
+    .top .panel button.tap { padding: 10px 16px; }
+  }
+  @media (max-width: 860px) {
+    .top { grid-template-columns: 1fr; position: static; padding: 0; margin: 0; box-shadow: none; }
+  }
+  input[type=url] {
+    flex: 1 1 320px; min-width: 0; padding: 9px 11px; border-radius: 8px;
+    border: 1px solid var(--line); background: #0e121a; color: var(--text); font: inherit;
+  }
+  button {
+    padding: 8px 13px; border-radius: 8px; cursor: pointer; font: inherit;
+    border: 1px solid var(--line); background: #232b3a; color: var(--text);
+  }
+  button:hover { background: #2b3446; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #0e121a; font-weight: 600; }
+  button.tap { padding: 14px 18px; font-weight: 600; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .frame { position: relative; aspect-ratio: 16/9; background: #000; border-radius: 10px; overflow: hidden; }
+  iframe, #player { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .status { margin-top: 8px; font-size: 13px; color: var(--mut); min-height: 20px; }
+  .status.err { color: #ff9a8a; }
+  .kv { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 2px 0; border-bottom: 1px dashed var(--line); }
+  .kv:last-of-type { border: 0; }
+  .kv b { font-variant-numeric: tabular-nums; }
+  .hint { font-size: 12.5px; color: var(--mut); margin: 10px 0 0; }
+  .grid { margin-top: 14px; }
+  .gridhead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; gap: 10px; flex-wrap: wrap; }
+  .gridhead h2 { font-size: 14px; margin: 0; }
+  .now { font-size: 13px; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .rowgrid { display: grid; grid-template-columns: 44px repeat(8, minmax(0,1fr)); gap: 4px; margin-bottom: 4px; }
+  .rowlab { font-size: 11px; color: var(--mut); display: flex; align-items: center; font-variant-numeric: tabular-nums; }
+  .rowlab.ph { color: var(--gold); font-weight: 600; }
+  .cell {
+    position: relative; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--down); padding: 9px 6px; text-align: left; cursor: pointer;
+    font: inherit; font-size: 12px; color: var(--text); min-height: 34px; overflow: hidden;
+  }
+  .cell.up { background: var(--up); }
+  .cell:hover { border-color: var(--accent); }
+  .cell.now { outline: 2px solid var(--gold); outline-offset: -2px; background: #e8b44a22; }
+  .cell .n { position: absolute; top: 6px; right: 6px; font-weight: 600; font-size: 11px; color: var(--mut); }
+  .cell.now .n { color: var(--text); }
+  .ribbon {
+    position: absolute; top: 0; left: 0; font-size: 9px; font-weight: 700; letter-spacing: .04em;
+    padding: 1px 5px 2px; border-bottom-right-radius: 6px; color: #17202c; background: var(--gold);
+  }
+  .ribbon.five { background: #b9c3d4; opacity: .85; }
+  .ribbon.small1 { background: #f0c96a; }
+  .empty { color: var(--mut); font-size: 13px; padding: 26px 0; }
+  .legend { font-size: 12px; color: var(--mut); margin-top: 10px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--gold); vertical-align: -1px; margin-right: 4px; }
+  kbd { font: inherit; font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; color: var(--mut); }
+  .log { font-size: 11.5px; color: var(--mut); margin-top: 10px; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>YouTube phrase clock</h1>
+  <div class="sub">Proof of concept: play a real track, tap the beat once, and the 8-count grid follows the video's clock.</div>
+
+  <div class="row" style="margin-bottom:14px">
+    <input id="url" type="url" spellcheck="false"
+      placeholder="Paste a YouTube link, e.g. https://www.youtube.com/watch?v=…">
+    <button id="load" class="primary">Load</button>
+  </div>
+
+  <div class="top">
+    <div>
+      <div class="frame"><div id="player"></div></div>
+      <div id="status" class="status">Paste a link and press Load.</div>
+    </div>
+
+    <div class="panel">
+      <div class="row" style="margin-bottom:10px">
+        <button id="play" class="primary" disabled>Play</button>
+        <button id="back" disabled>⟲ Back 4 counts</button>
+      </div>
+
+      <div class="kv"><span>1 anchored at</span><b id="anchorAt">not set</b></div>
+      <div class="kv"><span>Taps</span><b id="tapCount">0</b></div>
+      <div class="kv"><span>Beat length</span><b id="beatMs">—</b></div>
+      <div class="kv"><span>Tempo (tuned)</span><b id="bpm">—</b></div>
+      <div class="kv"><span>Tune vs taps</span><b id="tune">—</b></div>
+      <div class="kv"><span>Tap fit error</span><b id="rms">—</b></div>
+      <div class="kv"><span>Video time</span><b id="vt">—</b></div>
+
+      <div class="row" style="margin-top:12px">
+        <button id="tap" class="tap" disabled>Tap the beat <kbd>T</kbd></button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="mOne" disabled>This is the <b>1</b> <kbd>1</kbd></button>
+        <button id="mPhrase" disabled>This is a <b>phrase change</b> <kbd>P</kbd></button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="nudgeT" disabled>Beat −20 ms</button>
+        <button id="nudgeT2" disabled>Beat +20 ms</button>
+        <button id="nudgeB" disabled>Length −1 ms</button>
+        <button id="nudgeB2" disabled>Length +1 ms</button>
+        <button id="nudgeB3" disabled>Length −0.1 ms</button>
+        <button id="nudgeB4" disabled>Length +0.1 ms</button>
+      </div>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+
+  <div class="grid panel">
+    <div class="gridhead">
+      <h2>Timeline</h2>
+      <div class="now" id="now">not calibrated</div>
+    </div>
+    <p class="hint" style="margin:0 0 10px"><b>1.</b> Seek to the song's first 1 and press <b>1</b> — the grid anchors there. <b>2.</b> Play and tap <b>T</b> on every beat for 8–16 beats; the tempo locks in. <b>3.</b> Press <b>P</b> on a phrase change. Nudge if a ribbon sits early or late.</p>
+    <div id="gridBody" class="empty">Load a track, then tap the beat to build the grid.</div>
+    <div class="legend">
+      <span><span class="swatch"></span>PC — phrase change</span>
+      <span><span class="swatch" style="background:#f0c96a"></span>1 — small 1</span>
+      <span><span class="swatch" style="background:#b9c3d4"></span>5 — the 5</span>
+      <span>Click a cell to jump the video there.</span>
+    </div>
+  </div>
+</div>
+
+<script src="clock.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const ROWS = 96;                 // 8-counts drawn (24 phrases)
+  const MAX_TAPS = 24;
+
+  const api = {
+    player: null,
+    ready: false,
+    playing: false,
+    id: null,
+    cal: null,                     // { beat, beat0, origin, phrase0 }
+    anchor: null,                  // time of the 1 once set; survives tapping
+    taps: [],
+    duration: Infinity,
+    lastTime: -1,
+    lastWall: 0,
+    cells: [],
+    nowCell: null,
+  };
+
+  // ---- video clock ---------------------------------------------------------
+
+  function rawTime() {
+    if (!api.ready || !api.player) return null;
+    try { return api.player.getCurrentTime(); } catch { return null; }
+  }
+
+  // getCurrentTime() is coarse; extrapolate between reads while playing.
+  function nowTime() {
+    const vt = rawTime();
+    if (vt == null) return null;
+    if (vt !== api.lastTime) { api.lastTime = vt; api.lastWall = performance.now(); }
+    if (!api.playing) return vt;
+    const extra = Math.max(0, (performance.now() - api.lastWall) / 1000);
+    const t = vt + extra;
+    return Number.isFinite(api.duration) ? Math.min(t, api.duration) : t;
+  }
+
+  function fmtTime(t) {
+    if (!Number.isFinite(t) || t < 0) return '—';
+    const m = Math.floor(t / 60), s = t - m * 60;
+    return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2);
+  }
+
+  // ---- saved syncs (localStorage, per video id) ---------------------------
+
+  const STORE_KEY = 'wcs-yt-poc:v1';
+
+  function readStore() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      const s = raw ? JSON.parse(raw) : null;
+      if (!s || typeof s !== 'object') return { lastVideoId: null, lastUrl: '', songs: {} };
+      if (!s.songs || typeof s.songs !== 'object') s.songs = {};
+      return s;
+    } catch {
+      return { lastVideoId: null, lastUrl: '', songs: {} };
+    }
+  }
+
+  function writeStore(s) {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch {}
+  }
+
+  // What makes a video stay synced: the anchored 1 (seconds), the beat length
+  // (seconds, Length trim included) and the two beat-index phases.
+  function persist() {
+    if (!api.id || !api.cal) return;
+    const s = readStore();
+    s.lastVideoId = api.id;
+    s.lastUrl = $('url').value.trim() || api.id;
+    s.songs[api.id] = {
+      anchor: api.cal.beat0,
+      beat: api.cal.beat,
+      origin: api.cal.origin,
+      phrase0: api.cal.phrase0,
+      savedAt: Date.now(),
+    };
+    writeStore(s);
+  }
+
+  function savedCal(id) {
+    const rec = readStore().songs[id];
+    if (!rec || typeof rec !== 'object') return null;
+    const { anchor, beat, origin, phrase0 } = rec;
+    if (![anchor, beat, origin, phrase0].every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
+    if (anchor < 0 || !(beat >= 0.1 && beat <= 2)) return null;
+    if (!Number.isInteger(origin) || !Number.isInteger(phrase0)) return null;
+    return { anchor, beat, origin, phrase0 };
+  }
+
+  // ---- calibration --------------------------------------------------------
+
+  // Tempo always comes from the taps; the position of the 1 comes from the
+  // anchor if one was set, otherwise from the first tap.
+  function recalibrate() {
+    const fit = fitBeat(api.taps);
+    if (!fit) return;
+    const beat = fit.beat;
+    const beat0 = api.anchor != null ? api.anchor : fit.beat0;
+    const origin = api.cal ? api.cal.origin : 0;
+    const phrase0 = api.cal ? api.cal.phrase0 : origin;
+    api.cal = { beat, beat0, origin, phrase0 };
+  }
+
+  // ---- rendering ----------------------------------------------------------
+
+  function setStatus(msg, err) {
+    $('status').textContent = msg || '';
+    $('status').className = 'status' + (err ? ' err' : '');
+  }
+
+  function renderStats() {
+    const fit = fitBeat(api.taps);
+    const cal = api.cal;
+    $('tapCount').textContent = String(api.taps.length);
+    $('anchorAt').textContent = cal
+      ? fmtTime(cal.beat0) + ' · ' + Math.round(cal.beat0 * 1000) + ' ms'
+      : 'not set';
+    $('beatMs').textContent = cal ? (cal.beat * 1000).toFixed(1) + ' ms' : '—';
+    $('bpm').textContent = cal ? (60 / cal.beat).toFixed(2) : '—';
+    const tuned = cal && fit ? (cal.beat - fit.beat) * 1000 : null;
+    $('tune').textContent = tuned == null ? '—' : (tuned >= 0 ? '+' : '') + tuned.toFixed(1) + ' ms';
+    $('rms').textContent = fit ? '±' + Math.round(fit.rms * 1000) + ' ms' : '—';
+
+    const hasCal = !!cal;
+    $('tap').disabled = !api.ready;
+    $('play').disabled = !api.ready;
+    $('back').disabled = !api.ready || !hasCal;
+    $('mOne').disabled = !api.ready;
+    $('mPhrase').disabled = !api.ready || !hasCal;
+    $('nudgeT').disabled = $('nudgeT2').disabled = !hasCal;
+    $('nudgeB').disabled = $('nudgeB2').disabled = $('nudgeB3').disabled = $('nudgeB4').disabled = !hasCal;
+  }
+
+  function renderGrid() {
+    const body = $('gridBody');
+    if (!api.cal) {
+      body.className = 'empty';
+      body.textContent = 'Load a track, then tap the beat to build the grid.';
+      api.cells = [];
+      return;
+    }
+    body.className = '';
+    const cal = api.cal;
+    const rows = [];
+    const first = Math.floor((cal.phrase0 - cal.origin) / 8) - 4;
+
+    for (let e = first; e < first + ROWS; e++) {
+      const nb1 = cal.origin + e * 8;
+      const head = countInfoAtBeat(nb1, cal);
+      rows.push('<div class="rowgrid"><div class="rowlab' + (head.target === 'phrase' ? ' ph' : '') + '">' +
+        (head.countInPhrase === 1 ? 'PC' : head.countInPhrase) + '</div>');
+
+      for (let i = 0; i < 8; i++) {
+        const nb = nb1 + i;
+        const info = countInfoAtBeat(nb, cal);
+        const rib = info.target === 'phrase' ? 'PC' : info.target === 'small1' ? '1' : info.target === 'five' ? '5' : '';
+        rows.push('<button class="cell' + (i % 2 ? ' up' : '') + '" data-nb="' + nb + '">' +
+          (rib ? '<span class="ribbon ' + (info.target || '') + '">' + rib + '</span>' : '') +
+          '<span class="n">' + (i + 1) + '</span></button>');
+      }
+      rows.push('</div>');
+    }
+    body.innerHTML = rows.join('');
+    api.cells = Array.from(body.querySelectorAll('.cell'));
+    for (const el of api.cells) el.addEventListener('click', seekToCell);
+  }
+
+  function seekToCell(ev) {
+    const nb = Number(ev.currentTarget.dataset.nb);
+    const t = beatTime(api.cal, nb);
+    if (api.ready && t >= 0) api.player.seekTo(t, true);
+  }
+
+  function renderAll() { renderStats(); renderGrid(); }
+
+  // ---- playhead -----------------------------------------------------------
+
+  function frame() {
+    requestAnimationFrame(frame);
+    if (!api.ready) return;
+    const t = nowTime();
+    if (t == null) return;
+    $('vt').textContent = fmtTime(t);
+    if (!api.cal) { $('now').textContent = 'not calibrated'; return; }
+
+    const info = countInfo(t, api.cal);
+    $('now').textContent =
+      (info.phrase > 0 ? 'phrase ' + info.phrase : 'lead-in') +
+      ' · count ' + info.countInPhrase +
+      (info.target === 'phrase' ? ' ← phrase change' : '') +
+      ' · ' + fmtTime(t);
+
+    const cell = api.cells.find((el) => Number(el.dataset.nb) === info.nb) || null;
+    if (cell !== api.nowCell) {
+      if (api.nowCell) api.nowCell.classList.remove('now');
+      if (cell) cell.classList.add('now');
+      api.nowCell = cell;
+    }
+  }
+
+  // ---- YouTube ------------------------------------------------------------
+
+  function mountPlayer(id) {
+    api.id = id;
+    api.ready = false;
+    api.playing = false;
+    api.taps = [];
+    api.cal = null;
+    api.anchor = null;
+    api.duration = Infinity;
+    api.lastTime = -1;
+    api.nowCell = null;
+
+    const saved = savedCal(id);
+    api.restored = !!saved;
+    if (saved) {
+      api.anchor = saved.anchor;
+      api.cal = { beat: saved.beat, beat0: saved.anchor, origin: saved.origin, phrase0: saved.phrase0 };
+    }
+    const store = readStore();
+    store.lastVideoId = id;
+    store.lastUrl = $('url').value.trim() || id;
+    writeStore(store);
+
+    if (api.player) { try { api.player.destroy(); } catch {} api.player = null; }
+    const host = $('player');
+    const fresh = document.createElement('div');
+    fresh.id = 'player';
+    host.replaceWith(fresh);
+
+    const origin = /^https?:$/.test(location.protocol) ? location.origin : undefined;
+    api.player = new YT.Player('player', {
+      videoId: id,
+      playerVars: { autoplay: 0, controls: 1, disablekb: 1, playsinline: 1, rel: 0, modestbranding: 1, origin },
+      events: {
+        onReady: (ev) => {
+          api.ready = true;
+          api.duration = ev.target.getDuration() || Infinity;
+          try { ev.target.setPlaybackRate(1); } catch {}
+          setStatus(api.restored && api.cal
+            ? 'Sync restored: 1 at ' + fmtTime(api.cal.beat0) + ' · ' + (60 / api.cal.beat).toFixed(2) +
+              ' BPM. Press Play — or press 1 / tap T again to re-sync.'
+            : 'Ready. Seek to the first 1, press 1, then Play and tap the beat.');
+          renderAll();
+        },
+        onStateChange: (ev) => {
+          api.playing = ev.data === 1;
+          $('play').textContent = api.playing ? 'Pause' : 'Play';
+          if (api.playing) {
+            const d = api.player.getDuration();
+            if (d) api.duration = d;
+            try { api.player.setPlaybackRate(1); } catch {}
+          }
+        },
+        onError: (ev) => {
+          const why = {
+            2: 'invalid video id',
+            5: 'this player cannot play that video',
+            100: 'video removed or private',
+            101: 'the owner does not allow embedding',
+            150: 'the owner does not allow embedding',
+          }[ev.data] || ('error ' + ev.data);
+          setStatus('YouTube: ' + why + '. Try another link.', true);
+          api.ready = false;
+        },
+      },
+    });
+    renderAll();
+  }
+
+  // ---- actions ------------------------------------------------------------
+
+  function load() {
+    const id = parseVideoId($('url').value);
+    if (!id) { setStatus('That does not look like a YouTube link (or an 11-character video id).', true); return; }
+    if (!window.YT || !window.YT.Player) { setStatus('The YouTube player code has not loaded yet. Check the connection.', true); return; }
+    setStatus('Loading ' + id + '…');
+    mountPlayer(id);
+  }
+
+  function tapBeat() {
+    const t = nowTime();
+    if (t == null) return;
+    if (!api.playing) { setStatus('Press Play, then tap on every beat.', true); return; }
+    const last = api.taps[api.taps.length - 1];
+    if (last != null) {
+      if (t - last < 0.12) return;
+      if (t - last > 2) api.taps = [];
+    }
+    api.taps.push(t);
+    if (api.taps.length > MAX_TAPS) api.taps = api.taps.slice(-MAX_TAPS);
+    recalibrate();
+    persist();
+    renderAll();
+    setStatus(api.taps.length < 4
+      ? 'Tap ' + api.taps.length + ' — keep tapping every beat.'
+      : 'Tempo locked' + (api.anchor != null ? ', 1 stays anchored at ' + fmtTime(api.anchor) : '') +
+        '. Press P on a phrase change if you like, or nudge the grid.');
+  }
+
+  // "This moment is a 1": anchor the grid exactly at the current clock time.
+  // Works before any tapping (tempo starts as a placeholder until T is pressed).
+  function doAnchor() {
+    const t = nowTime();
+    if (t == null) return;
+    api.anchor = t;
+    const beat = api.cal ? api.cal.beat : 0.5;
+    api.cal = { beat, beat0: t, origin: 0, phrase0: 0 };
+    api.restored = false;
+    persist();
+    renderAll();
+    const known = !!fitBeat(api.taps);
+    setStatus('1 anchored at ' + fmtTime(t) + '. ' +
+      (known ? 'Tempo is locked — press P on a phrase change if you like, or nudge.'
+             : 'Press Play at the start and tap T on every beat until the tempo locks.'));
+  }
+
+  function doMarkPhrase() {
+    const t = nowTime();
+    if (t == null) return;
+    if (!api.cal || (!fitBeat(api.taps) && !api.restored)) {
+      setStatus('Tap the beat first (T), then press P on a phrase change.', true);
+      return;
+    }
+    api.cal = markPhrase(api.cal, t);
+    persist();
+    renderAll();
+    setStatus('Phrase change set at ' + fmtTime(beatTime(api.cal, api.cal.phrase0)) + '.');
+  }
+
+  function nudgeBeat(dt) {
+    if (!api.cal) return;
+    if (api.anchor != null) api.anchor += dt;
+    api.cal = { ...api.cal, beat0: api.cal.beat0 + dt };
+    persist();
+    renderStats();   // the grid's cell/ribbon layout does not depend on beat0
+  }
+
+  function nudgeLen(dt) {
+    if (!api.cal) return;
+    api.cal = { ...api.cal, beat: api.cal.beat + dt };
+    persist();
+    renderStats();   // cell times are read live on click, no rebuild needed
+  }
+
+  $('load').addEventListener('click', load);
+  $('url').addEventListener('keydown', (e) => { if (e.key === 'Enter') load(); });
+  $('play').addEventListener('click', () => {
+    if (!api.ready) return;
+    if (api.playing) api.player.pauseVideo(); else api.player.playVideo();
+  });
+  $('back').addEventListener('click', () => {
+    const t = nowTime();
+    if (t == null) return;
+    api.player.seekTo(Math.max(0, t - (api.cal ? 4 * api.cal.beat : 2)), true);
+  });
+  $('tap').addEventListener('click', tapBeat);
+  $('mOne').addEventListener('click', doAnchor);
+  $('mPhrase').addEventListener('click', doMarkPhrase);
+  $('nudgeT').addEventListener('click', () => nudgeBeat(-0.02));
+  $('nudgeT2').addEventListener('click', () => nudgeBeat(0.02));
+  $('nudgeB').addEventListener('click', () => nudgeLen(-0.001));
+  $('nudgeB2').addEventListener('click', () => nudgeLen(0.001));
+  $('nudgeB3').addEventListener('click', () => nudgeLen(-0.0001));
+  $('nudgeB4').addEventListener('click', () => nudgeLen(0.0001));
+
+  document.addEventListener('keydown', (e) => {
+    const el = e.target;
+    if (el && el.tagName === 'INPUT') return;
+    if (e.key === 't' || e.key === 'T') { e.preventDefault(); tapBeat(); }
+    else if (e.key === '1') { e.preventDefault(); doAnchor(); }
+    else if (e.key === 'p' || e.key === 'P') { e.preventDefault(); doMarkPhrase(); }
+    else if (e.key === ' ') {
+      e.preventDefault();
+      if (!api.ready) return;
+      if (api.playing) api.player.pauseVideo(); else api.player.playVideo();
+    }
+  });
+
+  // Load the player code lazily so the page still opens offline.
+  function bootSaved() {
+    if (api.player || !window.YT || !window.YT.Player) return;
+    const s = readStore();
+    if (!s.lastVideoId || !parseVideoId(s.lastVideoId)) return;
+    if (s.lastUrl) $('url').value = s.lastUrl;
+    mountPlayer(s.lastVideoId);
+  }
+
+  window.onYouTubeIframeAPIReady = () => { api.apiReady = true; bootSaved(); };
+  (function ensureApi() {
+    const stored = readStore();
+    if (stored.lastUrl) $('url').value = stored.lastUrl;
+    if (window.YT && window.YT.Player) { bootSaved(); return; }
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => setStatus('Could not reach YouTube. The page needs a connection to play a video.', true);
+    document.head.appendChild(s);
+  })();
+
+  // The player has its own speed menu; the grid assumes 1×.
+  setInterval(() => {
+    if (api.ready && api.playing && api.player.getPlaybackRate && api.player.getPlaybackRate() !== 1) {
+      try { api.player.setPlaybackRate(1); } catch {}
+    }
+  }, 1000);
+
+  renderAll();
+  requestAnimationFrame(frame);
+  window.pocApi = api;          // poke at the calibration from the console
+})();
+</script>
+</body>
+</html>
