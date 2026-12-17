@@ -80,6 +80,39 @@ const DEFAULT_SONGS = [
       { len: 4, name: 'End Break' }
     ],
     video: { id: 'xCPbkpl1WDk', anchor: 2.746283, beat: 0.6451708987256192 }
+  },
+  {
+    id: 'ge9ovnea', name: 'Sandman - Gaustad', bpm: 92,
+    sections: [
+      { len: 8, name: 'Intro' },
+      { len: 48, name: 'Verse' },
+      { len: 32, name: 'Chorus' },
+      { len: 8, name: 'Break' },
+      { len: 32, name: 'Verse' },
+      { len: 32, name: 'Chorus' },
+      { len: 48, name: 'Bridge' },
+      { len: 32, name: 'Chorus' },
+      { len: 32, name: 'Chorus' },
+      { len: 16, name: 'End' }
+    ],
+    video: { id: 'ns0Wa6Zp2VE', anchor: 8.905949956130986, beat: 0.6520447626073888 }
+  },
+  {
+    id: 'm2g0of4m', name: 'The Way We Touch - Charlotte Cardin', bpm: 109,
+    sections: [
+      { len: 32 },
+      { len: 16, name: 'Bridge' },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 16, name: 'Break' },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 40, name: 'End' }
+    ],
+    video: { id: 'VbWEbv-lhRo', anchor: 9.019190007629398, beat: 0.5505130814597751 }
   }
 ];
 const DEFAULT_CHOREOGRAPHIES = [

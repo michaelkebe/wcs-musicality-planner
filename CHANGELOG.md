@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New default songs: the video-backed "Sandman - Gaustad" and "The Way We Touch - Charlotte Cardin".
+
 ## [2.6.0] - 2026-12-16
 
 ### Added

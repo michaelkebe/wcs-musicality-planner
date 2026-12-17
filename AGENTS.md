@@ -339,8 +339,8 @@ Besides the everything file (`wcs-musicality.json`), each item can be saved on i
 `DEFAULT_PATTERNS`, `DEFAULT_SONGS` and `DEFAULT_CHOREOGRAPHIES` (top of `app.js`) are curated by the
 maintainer: names, lengths, hit points/sections, tempos and **fixed IDs**. Don't change them on your own, since
 exported files reference the IDs. `defaultState()` selects "Devil in a Dress - Teddy Swims" (`currentSong`)
-and "Classic 6-6-6-8" (`currentChoreo`). Both default songs are video-backed (`Dig Deep - Mazde` and
-`Devil in a Dress - Teddy Swims`). The logic tests mirror the pattern lengths/hits, so update them together.
+and "Classic 6-6-6-8" (`currentChoreo`). All default songs are video-backed (`Dig Deep - Mazde`,
+`Devil in a Dress - Teddy Swims`, `Sandman - Gaustad` and `The Way We Touch - Charlotte Cardin`). The logic tests mirror the pattern lengths/hits, so update them together.
 
 The build produces **one self-contained file** so the app works offline from `file://`. Don't split the build
 output into multiple files or load external resources (CDNs, fonts) at runtime.
