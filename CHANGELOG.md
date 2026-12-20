@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-20
+
 ### Added
 
 - New default song: the video-backed "100 BPM Test Song" — a 100 BPM metronome reference video
