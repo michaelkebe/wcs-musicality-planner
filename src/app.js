@@ -79,7 +79,7 @@ const DEFAULT_SONGS = [
       { len: 64, name: 'Chorus' },
       { len: 4, name: 'End Break' }
     ],
-    video: { id: 'xCPbkpl1WDk', anchor: 2.746283, beat: 0.6451708987256192 }
+    video: { id: 'xCPbkpl1WDk', anchor: 2.696283, beat: 0.6451708987256192 }
   },
   {
     id: 'ge9ovnea', name: 'Sandman - Gaustad', bpm: 92,

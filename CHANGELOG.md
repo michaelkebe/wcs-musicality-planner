@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Video calibration: finer **Beat −10 ms / +10 ms** grid-shift buttons next to the ±20 ms ones.
 
+### Fixed
+
+- Default song "Devil in a Dress - Teddy Swims": video anchor corrected to 2.696 s (50 ms earlier),
+  so the grid lines up with the video. If you already have this song saved, nudge the anchor in the
+  Song tab or reset to defaults to pick up the fix.
+
 ## [2.7.0] - 2026-12-17
 
 ### Added
