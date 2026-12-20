@@ -113,6 +113,38 @@ const DEFAULT_SONGS = [
       { len: 40, name: 'End' }
     ],
     video: { id: 'VbWEbv-lhRo', anchor: 9.019190007629398, beat: 0.5505130814597751 }
+  },
+  {
+    id: '9svz2av8', name: '100 BPM Test Song', bpm: 100,
+    sections: [
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 },
+      { len: 32 }
+    ],
+    video: { id: '6oz0ivczNSY', anchor: 0, beat: 0.6 }
   }
 ];
 const DEFAULT_CHOREOGRAPHIES = [

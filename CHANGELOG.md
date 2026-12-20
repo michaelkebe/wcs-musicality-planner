@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New default song: the video-backed "100 BPM Test Song" — a 100 BPM metronome reference video
+  (26 phrases) calibrated at exactly 0.6 s per beat, handy for checking that video playback
+  and the playhead stay in sync with an audible click.
+
 ## [2.8.1] - 2026-12-20
 
 ### Fixed
