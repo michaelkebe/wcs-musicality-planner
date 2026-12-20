@@ -913,7 +913,7 @@ function stopAllPlayback() {
     if (yt.playing || yt.wantPlaying) { try { yt.player.pauseVideo(); } catch (e) {} }
     yt.wantPlaying = false;
   }
-  yt.playing = false; yt.curG = -1; yt.lastG = null;
+  yt.playing = false; yt.buffering = false; yt.curG = -1; yt.lastG = null;
   setPlayingClass(false);
 }
 /* ---------- TAPPED COUNT-IN ----------
@@ -1083,7 +1083,7 @@ const YT_PLACEHOLDER_BEAT = 60 / 100; // 100 BPM placeholder until taps fit the 
 const YT_MAX_TAPS = 24;
 const yt = {
   host: null, apiLoading: false, apiReady: false, apiFailed: false,
-  player: null, ready: false, playing: false, wantPlaying: false,
+  player: null, ready: false, playing: false, buffering: false, wantPlaying: false,
   songId: null, videoId: null, status: '', statusErr: false,
   duration: Infinity, lastTime: -1, lastWall: 0,
   raf: null, taps: [], tapFit: null,
@@ -1140,12 +1140,14 @@ function ytRawTime() {
     return typeof t === 'number' && Number.isFinite(t) ? t : null;
   } catch (e) { return null; }
 }
-// getCurrentTime() is coarse; extrapolate between reads while playing.
+// getCurrentTime() is coarse; extrapolate between reads while playing. During BUFFERING the
+// media clock freezes but yt.playing stays true, so hold the last media time instead of
+// adding wall time (which would run the cell ahead and snap it back on resume).
 function ytNowTime() {
   const vt = ytRawTime();
   if (vt == null) return null;
   if (vt !== yt.lastTime) { yt.lastTime = vt; yt.lastWall = performance.now(); }
-  if (!yt.playing) return vt;
+  if (!yt.playing || yt.buffering) return vt;
   const extra = Math.max(0, (performance.now() - yt.lastWall) / 1000);
   const t = vt + extra;
   return Number.isFinite(yt.duration) ? Math.min(t, yt.duration) : t;
@@ -1288,6 +1290,7 @@ function handleYtState(data) {
     yt.suppressPlayUntil = 0;
     yt.wantPlaying = true;
     yt.playing = true;
+    yt.buffering = false;
     // Start a fresh clock extrapolation so time spent paused is not added to the first frame.
     yt.lastTime = -1; yt.lastWall = performance.now();
     yt.uncalNotified = false;
@@ -1300,9 +1303,14 @@ function handleYtState(data) {
     render();
   } else if (data === 2 || data === 0 || data === 5 || data === -1) {
     if (data === 2 || data === 0) yt.wantPlaying = false;
-    yt.playing = false; yt.curG = -1; yt.lastG = null;
+    yt.playing = false; yt.buffering = false; yt.curG = -1; yt.lastG = null;
     setPlayingClass(false);
     render();
+  } else if (data === 3) {
+    // BUFFERING: the media clock freezes but playback is not stopped. Hold the playhead at
+    // the last media time (ytNowTime stops extrapolating) instead of running it ahead.
+    // yt.playing stays true so the transport keeps showing "playing".
+    yt.buffering = true;
   }
 }
 
@@ -1358,7 +1366,7 @@ function mountYtPlayer(id) {
 function teardownVideoPlayer() {
   if (yt.player) { try { yt.player.destroy(); } catch (e) {} }
   yt.player = null;
-  yt.ready = false; yt.playing = false; yt.wantPlaying = false;
+  yt.ready = false; yt.playing = false; yt.buffering = false; yt.wantPlaying = false;
   yt.songId = null; yt.videoId = null;
   yt.status = ''; yt.statusErr = false;
   yt.duration = Infinity; yt.lastTime = -1; yt.lastWall = 0;

@@ -311,8 +311,11 @@ Besides the everything file (`wcs-musicality.json`), each item can be saved on i
   options (Hit sound, Accent 5s, Volume); BPM slider/number/Tap are replaced by read-only video tempo. Play
   starts the video from its beginning (video time 0, including any lead-in before `anchor`) unless a pattern is
   selected, in which case it starts at that pattern's count; uncalibrated Play also seeks to video time 0.
-  While before song count 1 `applyNow` shows `Lead-in · first 1 at …`. `handleYtState` drives `yt.playing`;
-  `videoTick` (rAF) extrapolates `getCurrentTime()` between coarse reads (`ytNowTime`), updates `#ytVt`, moves
+  While before song count 1 `applyNow` shows `Lead-in · first 1 at …`. `handleYtState` drives `yt.playing` and
+  treats BUFFERING (state 3) as a clock stop: `yt.buffering` freezes the `ytNowTime` extrapolation so the
+  playhead holds during a network stall instead of racing ahead on wall time (the media clock is frozen but
+  `yt.playing` stays true) and snapping back on resume. `videoTick` (rAF) extrapolates `getCurrentTime()`
+  between coarse reads (`ytNowTime`), updates `#ytVt`, moves
   the playhead/cell/chip via `applyNow`, loops by seeking back to video time 0 when `settings.loop` is on, and
   pauses at the timeline end otherwise. `ytSeek(t,false)` suppresses/re-pauses a cued player that starts on
   `seekTo`. Playback rate is forced back to 1×.

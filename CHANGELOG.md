@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Video playback: the timeline cell no longer races ahead and snaps back during YouTube
+  buffering stalls. The BUFFERING player state is now treated as a clock stop, so the
+  playhead holds its position while the video buffers and resumes in sync.
+
 ## [2.8.0] - 2026-12-20
 
 ### Added
