@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.8.1] - 2026-12-20
+
 ### Fixed
 
 - Video playback: the timeline cell no longer races ahead and snaps back during YouTube
