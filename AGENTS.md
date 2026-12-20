@@ -178,10 +178,12 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
   `renderTransport` renders the small fixed `.transport-show` handle instead, and
   `updateViewportMetrics()` measures `.transport, .transport-show` so `--transport-h` (sidebar
   height, body padding) follows whichever one is on screen. Space still plays/stops while hidden.
-- **Seek while playing**: `pointerdown` on `.cell[data-g]` while playing calls `metroSeek(g)` (on press, like
-  Play/Tap). The following `click` is swallowed so it doesn't select a pattern. Stopped: cell clicks select
-  patterns as before. Playback always covers the whole song, so any beat before the end can be jumped to;
-  beats at or after the end are refused. The scheduler only wraps when `g >= end`.
+- **Press on a beat (`.cell[data-g]`)**: also handled on `pointerdown`, like Play/Tap. While playing it calls
+  `metroSeek(g)` / `ytSeekG(g)`; stopped it seeks a calibrated paused video and toggles the pattern selection
+  right away. The following `click` is swallowed (`lastCellPress`) so nothing fires twice; a synthetic click
+  without a pointerdown still works through the click handler as a fallback. Playback always covers the whole
+  song, so any beat before the end can be jumped to; beats at or after the end are refused. The scheduler only
+  wraps when `g >= end`.
 - **Count-in = Tap + Play** (`metroCountIn`, button `m-count`, key C, state in `ci`): the user taps
   **5, 6, 7, 8, 1** on the beat. Taps 1–4 each sound `playCountIn()` immediately and show the big number
   (`#ciPop`, outside `#app`); the start cell (`ci.target` = `countInTarget()` of the start point) gets `.ci-target`.
@@ -194,7 +196,8 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
   the old bus so already-scheduled lookahead clicks are silenced on seek and stop. Connect new sounds to
   `metro.bus`.
 - Space toggles play, except when focus is in a form field/button or a modal is open.
-- **Play and Tap fire on `pointerdown`** (`PRESS_ACTIONS`), not on click/release. Tap timing depends on it.
+- **Play, Tap and beat cells fire on `pointerdown`** (`PRESS_ACTIONS`, plus the `.cell[data-g]` branch),
+  not on click/release. Tap timing depends on it, and pressing a beat should feel as instant as Play.
   The `click` handler only runs them for keyboard activation (`ev.detail === 0`) and otherwise ignores clicks
   right after a press, so nothing fires twice. Touch browsers only allow audio after a release, so
   `unlockAudio()` resumes a suspended `AudioContext` on `pointerup`/`touchend`/click. Keep both parts.

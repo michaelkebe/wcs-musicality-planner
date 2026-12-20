@@ -1889,8 +1889,9 @@ document.addEventListener('click', ev => {
   // Clicks on beats while playing (or right after a seek) only seek; they don't select patterns.
   const cellAtClick = ev.target.closest('.cell[data-g]');
   if (cellAtClick) {
-    // Swallow the click that follows a pointerdown seek while playing.
-    if (performance.now() - lastSeek < 800) { lastSeek = 0; return; }
+    // Pointer presses on cells are handled on pointerdown (seek while playing, select
+    // pattern when stopped); swallow the click that follows them.
+    if (performance.now() - lastCellPress < 800) { lastCellPress = 0; return; }
     const canSync = hasVideo(curSong()) ? videoCalibrated(curSong().video) : true;
     if (playbackActive() && canSync) return;
     // Stopped video-backed song with a calibration: seek the paused video to that beat.
@@ -2126,19 +2127,29 @@ document.addEventListener('change', ev => {
   else if (a === 'm-hit') { state.settings.hitSound = el.checked; changed(); }
   else if (a === 'm-five') { state.settings.accentFives = el.checked; changed(); }
 });
-/* Play and Tap react on press (pointerdown), not on release, so starting and tapping are
-   in time with the moment the button goes down. */
+/* Play, Tap and the beat cells react on press (pointerdown), not on release, so starting,
+   tapping and selecting a pattern happen right when the button/finger goes down. */
 const PRESS_ACTIONS = { 'm-play': () => togglePlayback(), 'm-count': () => metroCountIn(), 'm-tap': () => tapTempo(), 'yt-tap': () => ytTapBeat() };
-let lastPress = 0, lastSeek = 0;
+let lastPress = 0, lastCellPress = 0;
 document.addEventListener('pointerdown', ev => {
   if (ev.button !== 0) return;
-  // While playing, pressing a beat in the timeline jumps playback there.
   const cell = ev.target.closest && ev.target.closest('.cell[data-g]');
-  const videoMode = hasVideo(curSong());
-  const canSeek = cell && playbackActive() && (!videoMode || videoCalibrated(curSong().video));
-  if (canSeek) {
-    ev.preventDefault(); lastSeek = performance.now();
-    if (videoMode) ytSeekG(+cell.dataset.g); else metroSeek(+cell.dataset.g);
+  if (cell) {
+    const g = +cell.dataset.g;
+    const videoMode = hasVideo(curSong());
+    const canSync = !videoMode || videoCalibrated(curSong().video);
+    ev.preventDefault(); lastCellPress = performance.now();
+    // While playing, pressing a beat jumps playback there and does not select a pattern.
+    if (playbackActive() && canSync) {
+      if (videoMode) ytSeekG(g); else metroSeek(g);
+      return;
+    }
+    // Stopped: seek the paused video (when calibrated) and select/deselect the pattern.
+    if (videoMode && canSync) ytSeekG(g);
+    let dirty = false;
+    if (cell.dataset.a === 'it-sel') { const u = cell.dataset.uid; ui.sel = ui.sel === u ? null : u; dirty = true; }
+    if (ui.menu) { ui.menu = false; dirty = true; }
+    if (dirty) render();
     return;
   }
   const el = ev.target.closest && ev.target.closest('[data-a]');

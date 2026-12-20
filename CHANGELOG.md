@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Selecting a pattern by clicking or tapping a beat cell in the timeline now reacts on press, like
+  Play and Tap, instead of waiting for the click to finish.
+
 ## [2.9.0] - 2026-12-20
 
 ### Added
