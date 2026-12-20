@@ -163,8 +163,8 @@ A song can optionally be backed by a YouTube video. Songs without a video are un
 - **Calibration** in the Song tab: seek the video to the song's first 1 and press **This is the song's first 1**
   (key **1**). That anchors the grid and starts with a 100 BPM placeholder. Press Play and tap **Tap the beat**
   (key **T**) on every beat for a few beats: a least-squares fit locks the tempo while the first 1 stays anchored;
-  the rounded tempo is stored in the song's BPM as a fallback. Fine-tune with **Beat ±20 ms** (shifts the whole
-  grid) and **Length ±1 ms / ±0.1 ms** (changes the beat length around the anchored first 1). The panel also
+  the rounded tempo is stored in the song's BPM as a fallback. Fine-tune with **Beat ±20 / ±10 ms** (shifts the
+  whole grid) and **Length ±1 ms / ±0.1 ms** (changes the beat length around the anchored first 1). The panel also
   shows the anchor time, taps, beat length, BPM, tune vs taps, tap fit error and live video time.
 - Song sections keep defining phrase changes, small 1s and 5s; the video sync only maps song counts to video time.
   Taps are not saved, so "Tune vs taps" and "Tap fit error" show `—` after reload; the calibrated grid itself is

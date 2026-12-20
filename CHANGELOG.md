@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Video calibration: finer **Beat −10 ms / +10 ms** grid-shift buttons next to the ±20 ms ones.
+
 ## [2.7.0] - 2026-12-17
 
 ### Added

@@ -538,6 +538,8 @@ function renderSongVideo(song) {
       </div>
       <div class="yt-nudges">
         <button class="sm" data-a="yt-nudge-beat" data-v="-0.02" ${noCal} title="Shift the grid 20 ms earlier">Beat −20 ms</button>
+        <button class="sm" data-a="yt-nudge-beat" data-v="-0.01" ${noCal} title="Shift the grid 10 ms earlier">Beat −10 ms</button>
+        <button class="sm" data-a="yt-nudge-beat" data-v="0.01" ${noCal} title="Shift the grid 10 ms later">Beat +10 ms</button>
         <button class="sm" data-a="yt-nudge-beat" data-v="0.02" ${noCal} title="Shift the grid 20 ms later">Beat +20 ms</button>
         <button class="sm" data-a="yt-nudge-len" data-v="-0.001" ${noCal} title="Shorten the beat by 1 ms">Length −1 ms</button>
         <button class="sm" data-a="yt-nudge-len" data-v="0.001" ${noCal} title="Lengthen the beat by 1 ms">Length +1 ms</button>

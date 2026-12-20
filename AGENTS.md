@@ -319,7 +319,7 @@ Besides the everything file (`wcs-musicality.json`), each item can be saved on i
 - Stopped cell click: selects the pattern as before and seeks the paused video when calibrated; while playing,
   pointerdown seeks immediately. `ytSeekG` keeps paused vs playing state.
 - Calibration in the Song tab: link field (`Load`, `Remove` armed), `Tap the beat (T)` on pointerdown, `This is
-  the song's first 1 (1)` exact video time (100 BPM placeholder beat 0.6 if no fit yet), Beat ±20 ms shifts
+  the song's first 1 (1)` exact video time (100 BPM placeholder beat 0.6 if no fit yet), Beat ±20/±10 ms shifts
   anchor, Length ±1/±0.1 ms changes beat. Taps (rolling 24, min gap 0.12 s, resets after 2 s gap) and fit
   result live in `yt.taps` / `yt.tapFit` only for the session; before anchoring they are kept transiently and
   `1` applies the fitted beat. Fitted tempo (from taps or later length nudges) writes rounded `song.bpm` via
