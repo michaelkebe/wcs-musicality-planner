@@ -36,6 +36,8 @@ function buildMusic(song, minLen) {
 
 // Places the choreography on the timeline.
 // Rock & Go on a pattern: it skips its last count, and the next pattern skips its 1.
+// Returns { placements, endG, prevRG }: endG is the first count after the choreography, prevRG tells
+// whether its last pattern was an R&G (so a pattern added next would start on its 2).
 function computeTimeline(choreo, patMap) {
   const placements = []; let g = Math.max(0, (choreo.start || 1) - 1); let prevRG = false;
   choreo.items.forEach((it, idx) => {
@@ -279,6 +281,7 @@ function displayEnd(music, choreoEndG, songLen) {
 // Count range the metronome plays: { start, end } (0-based, end exclusive).
 // mode 'song' = whole drawn timeline, 'choreo' = from the choreography start to its end.
 // fromG (optional) starts playback there, e.g. at a selected pattern.
+// The app always passes 'song'; 'choreo' is only kept for the tests.
 function playRange(mode, music, tl, choreo, songLen, fromG) {
   let start, end;
   if (mode === 'choreo') {
@@ -410,6 +413,8 @@ function issueNewUrl(repo) {
 }
 // opts: { repo, type: 'bug'|'feature', title, description, env, includeEnv,
 //         context, includeContext, backup, includeBackup, maxUrlLength }
+// A URL over the limit is never cut off or opened (tooLong): the app copies the report instead and
+// links to fallbackUrl, which only fills in the title and label.
 function buildIssueReport(opts) {
   const o = opts || {};
   const repo = o.repo || ISSUE_REPO;
@@ -585,6 +590,7 @@ function backupUnreadable(store, key, raw, now) {
 
 function clampBpm(v) { return Math.max(40, Math.min(220, Math.round(+v || 100))); }
 
+// What an imported file contains: 'pattern' | 'patterns' | 'song' | 'choreography' | 'all', or null.
 function importKind(d) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
   if (d.kind === 'pattern') return 'pattern';

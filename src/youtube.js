@@ -329,6 +329,7 @@ window.onYouTubeIframeAPIReady = () => {
   render();
 };
 
+// Called at the start of every render(): mounts, swaps or removes the player to match the active song.
 function syncVideoMount() {
   const song = curSong();
   const v = song && song.video ? song.video : null;
@@ -380,6 +381,9 @@ function ytLoadUrl(value) {
   changed();
 }
 
+// Taps and their fit only live for the session. Before the first 1 is set they are kept aside, and
+// ytSetFirstOne() applies the fitted beat. A fitted tempo also updates the song's rounded bpm, the
+// metronome's fallback when the video is removed; the 100 BPM placeholder never does.
 function ytTapBeat() {
   const song = curSong(); const v = song && song.video;
   if (!v) return;
