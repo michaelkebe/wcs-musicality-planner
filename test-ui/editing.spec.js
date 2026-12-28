@@ -236,3 +236,11 @@ test('with Loop off, making the song shorter than the playhead stops playback', 
   await page.locator('[data-a=sec-del]').last().click();
   await expect(page.locator('[data-a=m-play]')).toContainText('Play', { timeout: 3000 });
 });
+
+test('on a phone, only the open view is highlighted', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openApp(page, makeState());
+  await expect(page.locator('.mnav .on')).toHaveText(['Timeline']);
+  await sidebarTab(page, 'patterns');
+  await expect(page.locator('.mnav .on')).toHaveText(['Patterns']);
+});

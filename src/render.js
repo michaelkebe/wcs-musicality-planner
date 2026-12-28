@@ -110,7 +110,7 @@ function render() {
   </header>
   <nav class="mnav" aria-label="View">
     <button data-a="tab" data-v="timeline" class="${ui.tab === 'timeline' ? 'on' : ''}">Timeline</button>
-    <button data-a="tab" data-v="patterns" class="${tab === 'patterns' ? 'on' : ''}">Patterns</button>
+    <button data-a="tab" data-v="patterns" class="${ui.tab === 'patterns' ? 'on' : ''}">Patterns</button>
     <button data-a="tab" data-v="song" class="${tab === 'song' ? 'on' : ''}">Song</button>
     <button data-a="tab" data-v="help" class="${tab === 'help' ? 'on' : ''}">Help</button>
   </nav>
