@@ -390,3 +390,161 @@ test('issue report flags URLs over the length limit without truncating the data'
   assert.equal(short.tooLong, false);
   assert.ok(issueNewUrl('u/r').endsWith('/u/r/issues/new'));
 });
+
+/* ---------- state validation & migration (imported and stored JSON is untrusted) ---------- */
+const { validState, normalize, cleanSections, importKind, clampBpm } = require('../src/logic.js');
+
+test('validState accepts current, v2 (sequences) and v1 (flat song) shapes, rejects junk', () => {
+  assert.equal(validState({ patterns: [], choreographies: [], songs: [] }), true);
+  assert.equal(validState({ patterns: [], sequences: [], song: [] }), true);
+  assert.equal(validState(null), false);
+  assert.equal(validState([]), false);
+  assert.equal(validState({ patterns: [], choreographies: [] }), false);      // no songs at all
+  assert.equal(validState({ choreographies: [], songs: [] }), false);        // no patterns
+});
+
+test('v1 file: flat song array becomes a named song, legacy tempo and type fields migrated', () => {
+  const d = normalize({
+    patterns: [{ id: 'six', name: 'Whip', len: 6, hits: [3] }],
+    song: [{ len: 32, type: 'intro' }, { len: 32, type: 'break', name: 'Bridge' }],
+    settings: { bpm: 120, showFives: true },
+    sequences: [{ id: 'c1', name: 'Old', start: 1, items: [{ uid: 'a1', pid: 'six' }] }],
+    current: 'c1'
+  });
+  assert.equal(d.version, 4);
+  assert.equal(d.song, undefined);
+  assert.equal(d.sequences, undefined);
+  assert.equal(d.current, undefined);
+  assert.equal(d.songs.length, 1);
+  assert.equal(d.songs[0].name, 'Song 1');
+  assert.equal(d.songs[0].bpm, 120, 'song without its own bpm gets the legacy global tempo');
+  assert.deepEqual(d.songs[0].sections, [{ len: 32 }, { len: 32, name: 'Bridge' }], 'type dropped, name and length kept');
+  assert.equal(d.settings.showFives, true);
+  assert.equal(d.choreographies[0].id, 'c1');
+  assert.equal(d.currentChoreo, 'c1');
+  assert.deepEqual(d.choreographies[0].items, [{ uid: 'a1', pid: 'six', rg: false, ext: 0 }]);
+  assert.equal(d.currentSong, d.songs[0].id);
+});
+
+test('missing settings default to 100 BPM and the usual flags; songs keep their own tempo', () => {
+  const d = normalize({ patterns: [], songs: [{ id: 's1', bpm: 150, sections: [{ len: 32 }] }, { id: 's2', sections: [] }], choreographies: [] });
+  assert.equal(d.settings.loop, true);
+  assert.equal(d.settings.follow, true);
+  assert.equal(d.settings.showFives, false);
+  assert.equal(d.songs[0].bpm, 150);
+  assert.equal(d.songs[1].bpm, 100);
+  assert.deepEqual(d.songs[1].sections, [{ len: 32 }], 'empty section list gets one phrase');
+  assert.equal(d.currentSong, 's1', 'missing currentSong falls back to the first song');
+  assert.equal(d.choreographies.length, 1, 'no choreographies gets a default one');
+});
+
+test('stored v4 state round-trips through normalize unchanged', () => {
+  const state = {
+    version: 4,
+    patterns: [{ id: 'six', name: 'Whip', len: 6, hits: [3, 5], color: '#4f8cff', note: 'x' }],
+    songs: [{ id: 'song1', name: 'A', bpm: 96, sections: [{ len: 32, name: 'Verse' }, { len: 16 }] }],
+    choreographies: [{ id: 'c1', name: 'Set', start: 3, items: [{ uid: 'u1', pid: 'six', rg: true, ext: 4 }] }],
+    currentChoreo: 'c1',
+    currentSong: 'song1',
+    settings: { showFives: true, onlyTargets: false, volume: 0.5, loop: false, follow: true, hitSound: true, accentFives: false, transportHidden: true }
+  };
+  const once = normalize(JSON.parse(JSON.stringify(state)));
+  assert.deepEqual(normalize(JSON.parse(JSON.stringify(once))), once, 'normalize is idempotent');
+  assert.deepEqual(once.songs, state.songs);
+  assert.deepEqual(once.choreographies, state.choreographies);
+  assert.deepEqual(once.patterns, state.patterns);
+  assert.deepEqual(once.settings, state.settings);
+});
+
+test('unsafe ids are replaced and choreography items follow their pattern', () => {
+  const d = normalize({
+    patterns: [{ id: '"><img src=x onerror=1>', name: 'Evil', len: 6, hits: [3] }, { id: 'ok1', name: 'Fine', len: 8 }],
+    choreographies: [{ id: 'c 1', items: [{ uid: 'x y', pid: '"><img src=x onerror=1>', rg: 1, ext: 99 }, { uid: 'u2', pid: 'ok1' }] }],
+    songs: [{ id: 'song1', sections: [{ len: 32 }] }],
+    currentChoreo: 'c 1'
+  });
+  const pid = d.patterns[0].id;
+  assert.match(pid, /^[A-Za-z0-9_-]{1,64}$/, 'pattern id is a safe token');
+  assert.equal(d.patterns[1].id, 'ok1');
+  const c = d.choreographies[0];
+  assert.match(c.id, /^[A-Za-z0-9_-]{1,64}$/, 'choreography id is a safe token');
+  assert.equal(d.currentChoreo, c.id, 'currentChoreo follows the renamed choreography');
+  assert.match(c.items[0].uid, /^[A-Za-z0-9_-]{1,64}$/);
+  assert.equal(c.items[0].pid, pid, 'item points at the renamed pattern');
+  assert.equal(c.items[0].rg, true);
+  assert.equal(c.items[0].ext, 64, 'extension is clamped');
+  assert.equal(c.items[1].pid, 'ok1');
+});
+
+test('duplicate ids get fresh ones instead of colliding', () => {
+  const d = normalize({
+    patterns: [{ id: 'same', name: 'A', len: 6 }, { id: 'same', name: 'B', len: 8 }],
+    songs: [{ id: 'song1', sections: [{ len: 32 }] }, { id: 'song1', sections: [{ len: 16 }] }],
+    choreographies: []
+  });
+  assert.notEqual(d.patterns[0].id, d.patterns[1].id);
+  assert.notEqual(d.songs[0].id, d.songs[1].id);
+  assert.equal(d.patterns[0].id, 'same', 'first occurrence keeps its id');
+});
+
+test('pattern values are clamped, filtered and colors fall back to the palette', () => {
+  const d = normalize({
+    patterns: [{ id: 'p1', name: 42, len: 4, hits: [0, 3, 3, 99, 'x', 2.4], color: 'red', note: null }, { id: 'p2', len: 0 }, null, 'bad'],
+    choreographies: [], songs: []
+  });
+  assert.equal(d.patterns.length, 2, 'non-object entries dropped');
+  assert.equal(d.patterns[1].len, 1, 'length clamped to at least 1');
+  const p = d.patterns[0];
+  assert.equal(p.name, '42');
+  assert.equal(p.len, 4);
+  assert.deepEqual(p.hits, [2, 3], 'hits rounded, deduplicated, sorted, out-of-range dropped');
+  assert.equal(p.color, '#4f8cff', 'invalid color replaced by the first palette color');
+  assert.equal(p.note, '');
+});
+
+test('choreography start is clamped and unknown currentChoreo falls back to the first', () => {
+  const d = normalize({ patterns: [], choreographies: [{ id: 'a', start: 99999 }, { id: 'b', start: -4 }], currentChoreo: 'nope', songs: [] });
+  assert.equal(d.choreographies[0].start, 512);
+  assert.equal(d.choreographies[1].start, 1);
+  assert.equal(d.currentChoreo, 'a');
+});
+
+test('cleanSections drops type, keeps names trimmed and capped, and never returns an empty list', () => {
+  assert.deepEqual(cleanSections([{ len: 32, type: 'verse', name: '  Chorus  ' }]), [{ len: 32, name: 'Chorus' }]);
+  assert.deepEqual(cleanSections([{ len: 16, name: 'x'.repeat(100) }])[0].name.length, 64);
+  assert.deepEqual(cleanSections([{ len: 0 }, { len: 500 }, 'x', null]), [{ len: 1 }, { len: 128 }]);
+  assert.deepEqual(cleanSections(undefined), [{ len: 32 }]);
+  assert.deepEqual(cleanSections([]), [{ len: 32 }]);
+});
+
+test('an invalid video is dropped, a valid one survives normalize', () => {
+  const d = normalize({
+    patterns: [], choreographies: [],
+    songs: [
+      { id: 'a', sections: [{ len: 32 }], video: { id: 'dQw4w9WgXcQ', anchor: 1.5, beat: 0.6 } },
+      { id: 'b', sections: [{ len: 32 }], video: { id: '<script>' } }
+    ]
+  });
+  assert.deepEqual(d.songs[0].video, { id: 'dQw4w9WgXcQ', anchor: 1.5, beat: 0.6 });
+  assert.equal(d.songs[1].video, undefined);
+});
+
+test('importKind detects each export shape, including the old "sequence" kind', () => {
+  assert.equal(importKind({ kind: 'pattern', pattern: {} }), 'pattern');
+  assert.equal(importKind({ kind: 'patterns', patterns: [] }), 'patterns');
+  assert.equal(importKind({ kind: 'song', song: {} }), 'song');
+  assert.equal(importKind({ kind: 'choreography', choreography: {} }), 'choreography');
+  assert.equal(importKind({ kind: 'sequence', sequence: {} }), 'choreography', 'old single-item files still import');
+  assert.equal(importKind({ patterns: [], choreographies: [], songs: [] }), 'all');
+  assert.equal(importKind({ patterns: [], sequences: [], song: [] }), 'all', 'v1/v2 full files');
+  assert.equal(importKind({ hello: 'world' }), null);
+  assert.equal(importKind(null), null);
+  assert.equal(importKind([]), null);
+});
+
+test('clampBpm limits tempo to 40–220 and defaults missing values to 100', () => {
+  assert.equal(clampBpm(10), 40);
+  assert.equal(clampBpm(999), 220);
+  assert.equal(clampBpm(undefined), 100);
+  assert.equal(clampBpm('97.6'), 98);
+});

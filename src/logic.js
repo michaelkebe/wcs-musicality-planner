@@ -437,6 +437,142 @@ function buildIssueReport(opts) {
   return { type, label, title, body, copyText: title + '\n\n' + body, url, fallbackUrl, tooLong: url.length > max };
 }
 
+/* ---------- STATE VALIDATION & MIGRATION (pure; shared by app and tests) ---------- */
+const PALETTE = ['#4f8cff','#ff7a59','#2bb673','#a463f2','#f5b700','#00a8a8','#e84393','#8d6e63','#c0392b','#16a085','#6c5ce7','#d35400','#546e7a','#7cb342'];
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+function validState(d) {
+  return !!d && typeof d === 'object' && !Array.isArray(d) &&
+    Array.isArray(d.patterns) && (Array.isArray(d.choreographies) || Array.isArray(d.sequences)) &&
+    (Array.isArray(d.songs) || Array.isArray(d.song));
+}
+/* Imported JSON is untrusted user data. Ids and uids end up inside data-… attributes and colors
+   in inline styles, so normalize() validates them instead of trusting the file: ids must be
+   simple tokens, colors must be hex, numbers are clamped. An unsafe or duplicate id gets a fresh
+   one, and choreography items follow their pattern. */
+const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const COLOR_RE = /^#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?$/;
+function safeNumber(v, dflt) {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : dflt;
+}
+function clampInt(v, min, max, dflt) {
+  const n = Math.round(safeNumber(v, dflt));
+  return Math.min(max, Math.max(min, Number.isFinite(n) ? n : dflt));
+}
+function safeId(v, used) {
+  const ok = (typeof v === 'string' || typeof v === 'number') && ID_RE.test(String(v));
+  let id = ok ? String(v) : uid();
+  while (used.has(id)) id = uid();
+  used.add(id);
+  return id;
+}
+/* Sections used to carry a `type`. Every section is a phrase now, so old files simply
+   keep their lengths and names and the type is dropped. */
+function cleanSections(arr) {
+  const out = (Array.isArray(arr) ? arr : [])
+    .filter(s => s && typeof s === 'object' && !Array.isArray(s) && Number.isFinite(safeNumber(s.len, NaN)))
+    .map(s => {
+      const sec = { len: clampInt(s.len, 1, 128, 32) };
+      const name = typeof s.name === 'string' ? s.name.trim().slice(0, 64) : '';
+      if (name) sec.name = name;
+      return sec;
+    });
+  return out.length ? out : [{ len: 32 }];
+}
+function normalize(d) {
+  const ds = d.settings && typeof d.settings === 'object' && !Array.isArray(d.settings) ? d.settings : {};
+  // Older files stored one global tempo; songs now carry their own. Give songs without a bpm the old one.
+  const legacyBpm = ds.bpm == null ? 100 : clampBpm(ds.bpm);
+  d.settings = {
+    showFives: !!ds.showFives,
+    onlyTargets: !!ds.onlyTargets,
+    volume: Math.max(0, Math.min(1, safeNumber(ds.volume, 0.7))),
+    loop: ds.loop == null ? true : !!ds.loop,
+    follow: ds.follow == null ? true : !!ds.follow,
+    hitSound: !!ds.hitSound,
+    accentFives: !!ds.accentFives,
+    transportHidden: !!ds.transportHidden
+  };
+  const pidFix = new Map(), usedPids = new Set();
+  d.patterns = d.patterns.filter(p => p && typeof p === 'object' && !Array.isArray(p)).map((p, i) => {
+    const old = p.id == null ? '' : String(p.id);
+    const id = safeId(p.id, usedPids);
+    if (old && old !== id && !pidFix.has(old)) pidFix.set(old, id);
+    const len = clampInt(p.len, 1, 64, 6);
+    const hits = (Array.isArray(p.hits) ? p.hits : [])
+      .map(h => Math.round(safeNumber(h, NaN))).filter(h => h >= 1 && h <= len);
+    return {
+      id,
+      name: p.name == null ? '' : String(p.name),
+      len,
+      hits: [...new Set(hits)].sort((a, b) => a - b),
+      color: typeof p.color === 'string' && COLOR_RE.test(p.color) ? p.color : PALETTE[i % PALETTE.length],
+      note: p.note == null ? '' : String(p.note)
+    };
+  });
+  // v1/v2 files call these `sequences` / `current`; the app calls them choreographies now.
+  const rawChoreos = Array.isArray(d.choreographies) ? d.choreographies
+    : Array.isArray(d.sequences) ? d.sequences : [];
+  delete d.sequences;
+  const rawCurrent = d.currentChoreo != null ? d.currentChoreo : d.current;
+  delete d.current;
+  if (!rawChoreos.length) rawChoreos.push({ id: uid(), name: 'Choreography 1', start: 1, items: [] });
+  const usedChoreoIds = new Set();
+  d.choreographies = rawChoreos.filter(s => s && typeof s === 'object' && !Array.isArray(s)).map(s => {
+    const usedUids = new Set();
+    const items = (Array.isArray(s.items) ? s.items : []).filter(it => it && typeof it === 'object' && !Array.isArray(it));
+    return {
+      id: safeId(s.id, usedChoreoIds),
+      name: s.name == null ? '' : String(s.name),
+      start: clampInt(s.start, 1, 512, 1),
+      items: items.map(it => {
+        const pid = it.pid == null ? null : String(it.pid);
+        return {
+          uid: safeId(it.uid, usedUids),
+          pid: pid != null && pidFix.has(pid) ? pidFix.get(pid) : pid,
+          rg: !!it.rg,
+          ext: clampInt(it.ext, 0, 64, 0)
+        };
+      })
+    };
+  });
+  if (!d.choreographies.length) d.choreographies = [{ id: uid(), name: 'Choreography 1', start: 1, items: [] }];
+  d.currentChoreo = rawCurrent;
+  if (!d.choreographies.some(c => c.id === d.currentChoreo)) d.currentChoreo = d.choreographies[0].id;
+  // A song structure is a named list of sections. Files from v1 store one flat `song` array.
+  const rawSongs = Array.isArray(d.songs) ? d.songs
+    : Array.isArray(d.song) ? [{ name: 'Song 1', sections: d.song }] : [];
+  delete d.song;
+  const usedSongIds = new Set();
+  d.songs = rawSongs.filter(s => s && typeof s === 'object' && !Array.isArray(s)).map((s, i) => {
+    const song = {
+      id: safeId(s.id, usedSongIds),
+      name: s.name == null ? 'Song ' + (i + 1) : String(s.name),
+      bpm: s.bpm == null ? legacyBpm : clampBpm(s.bpm),
+      sections: cleanSections(s.sections)
+    };
+    const video = cleanVideo(s.video);
+    if (video) song.video = video;
+    return song;
+  });
+  if (!d.songs.length) d.songs = [{ id: uid(), name: 'Song 1', bpm: legacyBpm, sections: [{ len: 32 }] }];
+  if (!d.songs.some(s => s.id === d.currentSong)) d.currentSong = d.songs[0].id;
+  d.version = 4;
+  return d;
+}
+
+function clampBpm(v) { return Math.max(40, Math.min(220, Math.round(+v || 100))); }
+
+function importKind(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+  if (d.kind === 'pattern') return 'pattern';
+  if (d.kind === 'patterns') return 'patterns';
+  if (d.kind === 'song') return 'song';
+  if (d.kind === 'choreography' || d.kind === 'sequence') return 'choreography'; // 'sequence' = old files
+  return validState(d) ? 'all' : null;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { autoSectionNames, buildMusic, computeTimeline, planChoreography, targetOf, beatFeel, clickKind, displayEnd, playRange, seekTarget, COUNT_IN_TAPS, COUNT_IN_TIMEOUT_MS, COUNT_IN_MIN_GAP_MS, countInBpm, countInTarget, parseVideoId, fitBeat, videoTimeAt, videoCountAt, cleanVideo, ISSUE_REPO, ISSUE_URL_MAX, issueLabel, issueTemplate, issueNewUrl, buildIssueReport };
+  module.exports = { autoSectionNames, buildMusic, computeTimeline, planChoreography, targetOf, beatFeel, clickKind, displayEnd, playRange, seekTarget, COUNT_IN_TAPS, COUNT_IN_TIMEOUT_MS, COUNT_IN_MIN_GAP_MS, countInBpm, countInTarget, parseVideoId, fitBeat, videoTimeAt, videoCountAt, cleanVideo, ISSUE_REPO, ISSUE_URL_MAX, issueLabel, issueTemplate, issueNewUrl, buildIssueReport, validState, normalize, cleanSections, importKind, clampBpm, uid, PALETTE };
 }

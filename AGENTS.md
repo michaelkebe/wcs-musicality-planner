@@ -111,7 +111,16 @@ videoTimeAt(video, g)           -> video seconds of song count g (0-based, negat
 videoCountAt(t, video)          -> floor song count at a video time (can be negative)
 cleanVideo(v)                   -> { id, anchor?, beat? } | null (validates untrusted imports; bad calibration
                                    keeps the id as a link-only video)
+validState(d)                   -> true if d looks like a planner file (v1, v2 or v4 shapes)
+normalize(d)                    -> migrated, validated v4 state (pure; used by load, import and tests)
+cleanSections(arr)              -> [{ len, name? }] (drops legacy section `type`)
+importKind(d)                   -> 'pattern' | 'patterns' | 'song' | 'choreography' | 'all' | null
+clampBpm(v)                     -> 40–220 integer (default 100)
+uid(), PALETTE                  -> random id token, default pattern colors
 ```
+
+The validation and migration code lives here (not in `app.js`) so the Node tests cover legacy
+file shapes. Keep it free of DOM access.
 
 `logic.js` is loaded with a plain `<script>` tag (functions become globals) **and** `require`d by the tests via
 a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax and browser globals.
