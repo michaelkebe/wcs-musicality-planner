@@ -159,3 +159,13 @@ test('renaming a long imported pattern keeps its length and hit points', async (
   await page.locator('[data-a=e-save]').click();
   expect((await savedState(page)).patterns[0]).toMatchObject({ name: 'Long one', len: 40, hits: [5, 37] });
 });
+
+test('a cancelled drag is forgotten', async ({ page }) => {
+  await openApp(page, makeState());
+  await page.evaluate(() => {
+    const fire = (i, type) => document.querySelectorAll('.chip')[i].dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }));
+    fire(1, 'dragstart'); fire(1, 'dragend');
+    fire(0, 'drop'); // something from outside the app
+  });
+  await expect(page.locator('.chip .name')).toHaveText(['Eight', 'Six']);
+});

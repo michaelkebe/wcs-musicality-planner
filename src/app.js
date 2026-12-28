@@ -337,6 +337,7 @@ document.addEventListener('keydown', ev => {
 function bindDnD() {
   document.querySelectorAll('.chip[draggable]').forEach(ch => {
     ch.addEventListener('dragstart', e => { ui.dragUid = ch.dataset.uid; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', ch.dataset.uid); } catch (x) {} });
+    ch.addEventListener('dragend', () => { ui.dragUid = null; }); // dropped nowhere: a later drop must not move this card
     ch.addEventListener('dragover', e => { e.preventDefault(); ch.classList.add('drag-over'); });
     ch.addEventListener('dragleave', () => ch.classList.remove('drag-over'));
     ch.addEventListener('drop', e => {
