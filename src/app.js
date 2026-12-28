@@ -236,8 +236,8 @@ document.addEventListener('change', ev => {
     changed(); return;
   }
   const a = el.dataset.a; if (!a) return;
-  if (a === 'choreo-start') { curChoreo().start = Math.max(1, Math.min(512, +el.value || 1)); changed(); }
-  else if (a === 'sec-len') { curSong().sections[+el.dataset.i].len = Math.max(1, Math.min(128, +el.value || 8)); changed(); }
+  if (a === 'choreo-start') { curChoreo().start = clampInt(el.value, 1, 512, 1); changed(); }
+  else if (a === 'sec-len') { curSong().sections[+el.dataset.i].len = clampInt(el.value, 1, 128, 8); changed(); }
   else if (a === 'sec-name') {
     const s = curSong().sections[+el.dataset.i]; if (!s) return;
     const name = el.value.trim().slice(0, 64);

@@ -47,7 +47,7 @@ src/app.js         Event listeners, drag & drop, first render()
 src/styles.css     All styles
 scripts/           build.mjs, serve.mjs (dev server), release.sh
 test/              Unit tests for logic.js (node:test)
-test-ui/           UI tests (Playwright): smoke, data, video; fixtures.js, fake-youtube.js
+test-ui/           UI tests (Playwright): smoke, data, editing, video; fixtures.js, fake-youtube.js
 .github/workflows/ test.yml (every push / pull request), deploy.yml (tags v*)
 ```
 

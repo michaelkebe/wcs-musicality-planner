@@ -54,7 +54,7 @@ function syncEditFields() {
   if (n) edit.name = n.value;
   if (no) edit.note = no.value;
   if (ln) {
-    edit.len = Math.max(2, Math.min(32, +ln.value || 6));
+    edit.len = clampInt(ln.value, 2, 32, 6);
     edit.hits = edit.hits.filter(h => h <= edit.len);
     if (ln.value !== String(edit.len)) ln.value = edit.len;
   }
