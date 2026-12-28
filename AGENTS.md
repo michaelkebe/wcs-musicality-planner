@@ -84,6 +84,8 @@ test-ui/           UI tests (Playwright): smoke, data, editing, video; fixtures.
   live there so the tests cover old file shapes.
 - **`state` is persisted, `ui` is not.** After any `state` change call **`changed()`** (saves and re-renders); use
   `render()` alone for `ui` changes. `render()` rebuilds all of `#app`.
+- **Text fields in `#app`** save on `change` through `fieldChanged()`, not `changed()`: `change` also fires while a button
+  is being pressed, and a `render()` then swallows the click. Actions on `pointerdown` call `commitTyping()` first.
 - Read the active song through `curSong()` and `songLen()`.
 - **Events are delegated**: add markup with a new `data-a` and a `case` in the `switch` in `app.js`. Don't attach
   listeners in render functions; only drag & drop does (`bindDnD()`).
