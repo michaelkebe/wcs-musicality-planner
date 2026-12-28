@@ -79,3 +79,8 @@ test('the timeline is not left dimmed when the selected card is gone', async ({ 
   await expect(page.locator('.chip')).toHaveCount(1);
   await expect(page.locator('.cell.dim')).toHaveCount(0);
 });
+
+test('the next phrase change after the last section is the end of the song', async ({ page }) => {
+  await openApp(page, makeState([plain('a')])); // 14 of 32 counts are used
+  await expect(page.locator('.stat').nth(2)).toContainText('18 · 2 to next 1');
+});

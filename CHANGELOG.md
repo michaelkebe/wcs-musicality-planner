@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stop updating until it was reloaded.
 - Tapping the tempo of a video works again after the video was rewound or restarted.
 - Duplicating a choreography, or deleting the selected pattern, no longer leaves the whole timeline dimmed.
+- "Counts to next phrase change" no longer shows "null" when the choreography ends in the last section of the song.
 
 ## [2.10.0] - 2026-12-20
 

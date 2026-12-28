@@ -284,6 +284,8 @@ function renderChoreography(choreo, tl, music) {
   const end = music.counts[tl.endG];
   let toPhrase = null;
   for (let g = tl.endG; g < music.counts.length; g++) if (music.counts[g].target === 'phrase') { toPhrase = g - tl.endG; break; }
+  // No phrase change left on the drawn timeline: the next one is where the song ends.
+  if (toPhrase === null) toPhrase = music.counts.length - tl.endG;
   let toOne = null;
   for (let g = tl.endG; g < music.counts.length; g++) if (music.counts[g].beat === 1) { toOne = g - tl.endG; break; }
   const hitsAll = tl.placements.flatMap(pl => pl.hits.filter(h => h.g != null).map(h => targetOf(music.counts[h.g], state.settings.showFives)));
