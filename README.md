@@ -16,7 +16,7 @@ Plan **West Coast Swing** pattern choreographies and see which hit points land o
 - Report a bug or request a feature from the app (header bug button or Help tab): it opens a pre-filled GitHub issue in a new tab, with optional environment details, current song/choreography context or a full data backup
 - Autosave in the browser, plus JSON import/export (everything, or one pattern, song structure or choreography at a time)
 
-Zero runtime dependencies, zero npm dependencies. Plain HTML/CSS/JS.
+Zero runtime dependencies. Plain HTML/CSS/JS.
 
 Working on the code with an AI coding agent? See [AGENTS.md](AGENTS.md).
 
@@ -27,6 +27,8 @@ src/            app source (index.html, styles.css, logic.js and the UI scripts,
 scripts/        build.mjs (inlines everything into one file), serve.mjs (local server),
                 release.sh (version bump, CHANGELOG date, commit and tag)
 test/           unit tests for the timing logic (node:test)
+test-ui/        UI tests (Playwright), with a fake YouTube player
+.github/workflows/test.yml     on every push and pull request: unit and UI tests
 .github/workflows/deploy.yml   on tag v*: build and deploy to GitHub Pages
 CHANGELOG.md    release notes (Keep a Changelog format)
 ```
@@ -38,10 +40,16 @@ Requires Node 20+.
 ```bash
 npm start          # serve src/ at http://localhost:8080
 npm test           # run the unit tests
+npm run test:ui    # run the UI tests in Chromium (one-time setup below)
 npm run preview    # build dist/ and serve it
 ```
 
 You can also just open `src/index.html` directly in a browser.
+
+The UI tests use [Playwright](https://playwright.dev), the project's only (development) dependency. Set it up once
+with `npm ci && npx playwright install chromium`. The app itself has no dependencies.
+GitHub also runs them in WebKit (Safari's engine) on every push. To do that locally, install `webkit` the same way and
+use `npm run test:ui:webkit`; Playwright's WebKit doesn't start on every Linux distribution (e.g. Arch).
 
 ## One-time GitHub setup
 
@@ -89,12 +97,15 @@ npm run release:patch           # also: release:minor, release:major
 The script:
 
 1. bumps `package.json` and `package-lock.json` and checks that both agree,
-2. runs `npm test` and `npm run build`,
+2. runs `npm test`, `npm run test:ui` and `npm run build`,
 3. inserts `## [X.Y.Z] - <date>` under `## [Unreleased]` in `CHANGELOG.md`,
 4. commits `release: vX.Y.Z` and creates the local tag `vX.Y.Z`.
 
 It stops on a dirty tree, a missing Unreleased heading, a version/lock mismatch or an existing tag.
 It never pushes.
+
+The UI tests in this script only use Chromium. Push `master` first and wait for the **Tests** workflow if you
+want the WebKit result before the tag goes out.
 
 ### 2. Review and push
 

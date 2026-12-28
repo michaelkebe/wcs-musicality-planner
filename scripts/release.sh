@@ -43,6 +43,7 @@ git rev-parse -q --verify "refs/tags/v$NEW" >/dev/null && { echo "Tag v$NEW alre
 
 # Must pass before anything is committed (see AGENTS.md).
 npm test
+npm run test:ui
 # Build after the bump so the stamped version is the new one.
 npm run build
 

@@ -8,15 +8,18 @@ Guide for AI coding agents (and humans) working on this repo. Read this before c
 choreographies of 6-count / 8-count patterns and see which **hit points** (pattern counts such as "the 5 of a whip")
 land on **phrase changes** and **small 1s** (the 1 of an 8-count inside a phrase).
 
-- Plain HTML/CSS/vanilla JS. **No framework, no bundler, no npm dependencies.** Keep it that way unless the
+- Plain HTML/CSS/vanilla JS. **No framework, no bundler, no runtime dependencies.** The only npm package is
+  `@playwright/test`, a dev dependency for the UI tests (maintainer-approved). Keep it that way unless the
   maintainer explicitly asks otherwise.
-- Node ≥ 20 is only used for tests, the build script and the dev server (all Node built-ins).
+- Node ≥ 20 is only used for tests, the build script and the dev server (Node built-ins, except the UI tests).
 - Deployed to GitHub Pages from a version tag.
 
 ## Commands
 
 ```bash
 npm test           # node --test test/   (must pass before any commit)
+npm run test:ui    # Playwright UI tests in test-ui/ (once: npm ci && npx playwright install chromium)
+npm run test:ui:webkit  # same in WebKit; needs a supported OS (not Arch), always runs on GitHub
 npm run build      # -> dist/index.html (single self-contained file)
 npm start          # serve src/ at http://localhost:8080 (no build needed)
 npm run preview    # build, then serve dist/
@@ -43,6 +46,9 @@ scripts/build.mjs  Inlines CSS + JS into one HTML file and stamps the version
 scripts/serve.mjs  Minimal static file server for local dev
 scripts/release.sh Version bump + CHANGELOG date + commit + local tag (does not push)
 test/logic.test.js Unit tests for src/logic.js (node:test, CommonJS)
+test-ui/           Playwright UI tests: smoke, data (persistence/import/export), video; fixtures.js, fake-youtube.js
+playwright.config.js  Browsers and servers for the UI tests
+.github/workflows/test.yml    On every push / pull request: unit tests, build, UI tests
 .github/workflows/deploy.yml  On tag v*: build and deploy to GitHub Pages
 CHANGELOG.md       Release notes (Keep a Changelog). New entries go under "Unreleased".
 ```
@@ -398,7 +404,7 @@ The tag name is the app version; a change without a new tag is not a release. Th
 1. User-facing changes get a line under `## [Unreleased]` in `CHANGELOG.md`.
 2. On the default branch (`master`), with a clean tree, run `scripts/release.sh <version|patch|minor|major>` (also
    `npm run release -- X`, `npm run release:patch|minor|major`). It bumps `package.json` +
-   `package-lock.json`, runs `npm test` and `npm run build`, dates the Unreleased entries, commits
+   `package-lock.json`, runs `npm test`, `npm run test:ui` and `npm run build`, dates the Unreleased entries, commits
    `release: vX.Y.Z` and creates the local tag. It never pushes and never edits code.
 3. The maintainer reviews the commit and pushes `master` **and** the tag. Only a tag triggers
    `deploy.yml` (tags `v*`), or a manual `workflow_dispatch`; it verifies package/lock versions,
@@ -415,8 +421,15 @@ Don't bump `version`, commit release metadata or create tags unless the maintain
 - Any change to `logic.js` needs tests in `test/logic.test.js`. Existing tests encode musically verified
   behavior (R&G counting, the 16- and 20-count cycles from the original table, target positions). Don't
   "fix" a failing reference test by changing its expected values. Fix the code, or ask.
-- UI code has no automated tests. Before finishing, run `npm test && npm run build` and, if you can, open
-  `dist/index.html` and check: metronome play/stop/Space, click-to-seek while playing, playhead and follow, tempo changes while playing,
+- UI tests (`npm run test:ui`) run the built file in Chromium, on GitHub also in WebKit; `smoke.spec.js` also runs on a phone
+  layout and on the unbuilt source. Import `test` from `fixtures.js`, not from Playwright: it blocks the internet,
+  serves `fake-youtube.js` and fails a test when the page throws an error. Video tests use Playwright's simulated
+  clock (`page.clock`); advance it with `run()` instead of waiting. When the app starts using another YouTube player
+  method, add it to the fake.
+- Add a UI test when you change behavior they cover. The metronome test is skipped in WebKit (no audio
+  device), so check metronome changes on an iPhone. They can't judge real YouTube playback, how clicks sound,
+  or touch feel. Before finishing, run `npm test && npm run test:ui` and, if you can, open
+  `dist/index.html` and check what the tests don't cover: metronome play/stop/Space, click-to-seek while playing, playhead and follow, tempo changes while playing,
   add/reorder/delete patterns, R&G/Ext toggles, song sections, pattern editor,
   export → import round trip, reload (autosave), and a legacy "Save app + data" file still opens with its data.
   For video changes, check: load a link, auto-load on song switch/startup, anchor paused, tap (also before
