@@ -29,7 +29,7 @@ const PATTERNS = [
 ];
 // A small state: `songs` override the default song without a video (64 counts at 120 BPM).
 const makeState = (songs, settings = {}) => ({
-  version: 4, patterns: PATTERNS,
+  version: 4, patterns: PATTERNS.map(p => ({ ...p })), // copies: tests may change them
   songs: songs || [{ id: 'plain', name: 'Plain song', bpm: 120, sections: [{ len: 32 }, { len: 32 }] }],
   choreographies: [{ id: 'ch', name: 'Test choreo', start: 1, items: [
     { uid: 'u1', pid: 'eight', rg: false, ext: 0 }, { uid: 'u2', pid: 'six', rg: false, ext: 0 }
