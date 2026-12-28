@@ -183,3 +183,17 @@ test('tapping starts over after the video was rewound', async ({ page }) => {
   expect(await page.evaluate('yt.taps.length')).toBe(8);
   expect((await savedState(page)).songs[0].video.beat).toBeCloseTo(0.4, 1);
 });
+
+test('setting the first 1 again keeps the nudged beat length', async ({ page }) => {
+  await openVideo(page);
+  await sidebarTab(page, 'song');
+  await page.locator('[data-a=m-play]').click();
+  await run(page, 1000);
+  for (let i = 0; i < 6; i++) { await press(page, 't'); await run(page, 500); }
+  await page.locator('[data-a=yt-nudge-len][data-v="0.001"]').click();
+  const { beat } = (await savedState(page)).songs[0].video;
+  await press(page, '1');
+  const v = (await savedState(page)).songs[0].video;
+  expect(v.beat).toBe(beat);
+  expect(v.anchor).toBeCloseTo(4, 0);
+});

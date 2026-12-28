@@ -43,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Before, it only took over the typed value and had to be repeated.
 - Text you are typing into a field no longer disappears when the timeline updates in the meantime, for example
   when the video starts or the metronome reaches the end.
+- Setting a video's first 1 again keeps the beat length you fine-tuned with the **Length** buttons.
 
 ## [2.10.0] - 2026-12-20
 

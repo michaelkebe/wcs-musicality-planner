@@ -423,7 +423,8 @@ function ytSetFirstOne() {
   const hadCal = videoCalibrated(v);
   const priorFitted = hadCal && clampBpm(60 / v.beat) === song.bpm;
   const fit = yt.tapFit;
-  const beat = fit ? fit.beat : (hadCal ? v.beat : YT_PLACEHOLDER_BEAT);
+  // Once calibrated, v.beat already has the tapped tempo plus any Length nudges.
+  const beat = hadCal ? v.beat : (fit ? fit.beat : YT_PLACEHOLDER_BEAT);
   song.video = { id: v.id, anchor: t, beat };
   if (fit) ytWriteBpm(beat);
   setYtStatus('First 1 anchored at ' + fmtVideoTime(t) +
