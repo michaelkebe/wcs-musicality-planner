@@ -488,6 +488,11 @@ test('duplicate ids get fresh ones instead of colliding', () => {
   assert.equal(d.patterns[0].id, 'same', 'first occurrence keeps its id');
 });
 
+test('numeric ids keep the current song and choreography selected', () => {
+  const d = normalize({ patterns: [], songs: [{ id: 1 }, { id: 2 }], choreographies: [{ id: 1 }, { id: 2 }], currentSong: 2, currentChoreo: 2 });
+  assert.deepEqual([d.currentSong, d.currentChoreo], ['2', '2']);
+});
+
 test('pattern values are clamped, filtered and colors fall back to the palette', () => {
   const d = normalize({
     patterns: [{ id: 'p1', name: 42, len: 4, hits: [0, 3, 3, 99, 'x', 2.4], color: 'red', note: null }, { id: 'p2', len: 0 }, null, 'bad'],

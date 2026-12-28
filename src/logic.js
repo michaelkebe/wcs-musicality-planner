@@ -544,7 +544,7 @@ function normalize(d) {
     };
   });
   if (!d.choreographies.length) d.choreographies = [{ id: uid(), name: 'Choreography 1', start: 1, items: [] }];
-  d.currentChoreo = rawCurrent;
+  d.currentChoreo = String(rawCurrent); // ids are strings now, see safeId()
   if (!d.choreographies.some(c => c.id === d.currentChoreo)) d.currentChoreo = d.choreographies[0].id;
   // A song structure is a named list of sections. Files from v1 store one flat `song` array.
   const rawSongs = Array.isArray(d.songs) ? d.songs
@@ -563,6 +563,7 @@ function normalize(d) {
     return song;
   });
   if (!d.songs.length) d.songs = [{ id: uid(), name: 'Song 1', bpm: legacyBpm, sections: [{ len: 32 }] }];
+  d.currentSong = String(d.currentSong);
   if (!d.songs.some(s => s.id === d.currentSong)) d.currentSong = d.songs[0].id;
   d.version = 4;
   return d;
