@@ -288,5 +288,6 @@ function doImport() {
   const msg = importPayload(d, mode);
   if (!msg) { render(); return; }
   ui.videoDraft = null; ui.videoErr = ''; ui.videoRemoveArm = false;
+  ui.songRenaming = false; ui.choreoRenaming = false;
   closeModal(); ui.sel = null; changed(); toast(msg);
 }

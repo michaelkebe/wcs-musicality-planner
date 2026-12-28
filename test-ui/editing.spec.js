@@ -120,3 +120,15 @@ test('holding Space starts playback once', async ({ page }) => {
   await page.keyboard.down('Space'); // a repeat, like a held key sends
   await expect(page.locator('[data-a=m-play]')).toContainText('Stop');
 });
+
+test('an open rename field does not move on to another choreography', async ({ page }) => {
+  await openApp(page, makeState());
+  const field = page.locator('#choreoRenameInp');
+  for (const other of ['choreo-new', 'choreo-dup', 'choreo-del']) {
+    await page.locator('[data-a=choreo-ren]').click();
+    await expect(field).toBeVisible();
+    await page.locator(`[data-a=${other}]`).click();
+    if (other === 'choreo-del') await page.locator(`[data-a=${other}]`).click();
+    await expect(field).toHaveCount(0);
+  }
+});

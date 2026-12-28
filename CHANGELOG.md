@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After an import or a reset, the metronome plays at the volume the slider shows.
 - The tempo in the Song tab follows changes made in the player bar.
 - Holding down Space no longer starts and stops playback over and over.
+- An open rename field closes when you add, duplicate, delete or import a choreography or song. Before, it
+  stayed open and renamed the other one.
 
 ## [2.10.0] - 2026-12-20
 

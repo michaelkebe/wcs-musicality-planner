@@ -86,8 +86,8 @@ document.addEventListener('click', ev => {
     case 'choreo-clear':
       if (!ui.choreoClearArm) { ui.choreoClearArm = true; render(); break; }
       ui.choreoClearArm = false; choreo.items = []; ui.sel = null; changed(); toast('Choreography cleared'); break;
-    case 'choreo-new': { stopAllPlayback(); const n = { id: uid(), name: 'Choreography ' + (state.choreographies.length + 1), start: 1, items: [] }; state.choreographies.push(n); state.currentChoreo = n.id; ui.sel = null; changed(); break; }
-    case 'choreo-dup': { stopAllPlayback(); const n = JSON.parse(JSON.stringify(choreo)); n.id = uid(); n.name = choreo.name + ' (copy)'; n.items.forEach(it => it.uid = uid()); state.choreographies.push(n); state.currentChoreo = n.id; ui.sel = null; changed(); break; }
+    case 'choreo-new': { stopAllPlayback(); const n = { id: uid(), name: 'Choreography ' + (state.choreographies.length + 1), start: 1, items: [] }; state.choreographies.push(n); state.currentChoreo = n.id; ui.sel = null; ui.choreoRenaming = false; changed(); break; }
+    case 'choreo-dup': { stopAllPlayback(); const n = JSON.parse(JSON.stringify(choreo)); n.id = uid(); n.name = choreo.name + ' (copy)'; n.items.forEach(it => it.uid = uid()); state.choreographies.push(n); state.currentChoreo = n.id; ui.sel = null; ui.choreoRenaming = false; changed(); break; }
     case 'choreo-ren': ui.choreoRenaming = true; render(); setTimeout(() => { const i = document.getElementById('choreoRenameInp'); if (i) { i.focus(); i.select(); } }, 0); break;
     case 'choreo-ren-ok': { const i = document.getElementById('choreoRenameInp'); if (i && i.value.trim()) choreo.name = i.value.trim(); ui.choreoRenaming = false; changed(); break; }
     case 'choreo-del':
@@ -95,7 +95,7 @@ document.addEventListener('click', ev => {
       ui.delChoreoArm = false; stopAllPlayback();
       if (state.choreographies.length <= 1) { choreo.items = []; choreo.name = 'Choreography 1'; }
       else { state.choreographies = state.choreographies.filter(x => x.id !== choreo.id); state.currentChoreo = state.choreographies[0].id; }
-      ui.sel = null; changed(); break;
+      ui.sel = null; ui.choreoRenaming = false; changed(); break;
     case 'sec-add': curSong().sections.push({ len: 32 }); changed(); break;
     case 'sec-del': { const secs = curSong().sections; if (secs.length > 1) { secs.splice(+el.dataset.i, 1); changed(); } break; }
     case 'sec-up': case 'sec-down': {
