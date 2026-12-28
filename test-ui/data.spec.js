@@ -134,3 +134,14 @@ test('the metronome uses the volume of imported data', async ({ page }) => {
   await play.click();
   await expect.poll(() => page.evaluate(() => metro.master.gain.value)).toBeCloseTo(0.25, 3);
 });
+
+test('a refused copy of an export is reported', async ({ page }) => {
+  await openApp(page, makeState());
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error('denied'));
+    document.execCommand = () => false;
+  });
+  await menu(page, 'export');
+  await page.locator('[data-a=copy-exp]').click();
+  await expect(page.locator('.toast')).toContainText('Copying failed');
+});

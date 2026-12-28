@@ -206,7 +206,7 @@ document.addEventListener('click', ev => {
         closeModal(); render(); toast('Downloaded ' + exp.filename);
       } else toast('Download blocked. Copy the text instead');
       break; }
-    case 'copy-exp': { const t = document.getElementById('expTxt'); t.select(); try { navigator.clipboard.writeText(t.value).then(() => toast('Copied'), () => { document.execCommand('copy'); toast('Copied'); }); } catch (e) { document.execCommand('copy'); toast('Copied'); } break; }
+    case 'copy-exp': { const t = document.getElementById('expTxt'); t.select(); copyToClipboard(t.value).then(ok => { if (!ok) t.select(); toast(ok ? 'Copied' : 'Copying failed. Copy the selected text yourself'); }); break; }
     case 'do-import': doImport(); break;
     case 'm-close': syncReportFields(); closeModal(); break;
     case 'ov': if (ev.target === el) { syncReportFields(); closeModal(); } break;

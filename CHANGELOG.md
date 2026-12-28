@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   when the video starts or the metronome reaches the end.
 - Setting a video's first 1 again keeps the beat length you fine-tuned with the **Length** buttons.
 - **Loop** also restarts a video that ends before the song structure does, or that is not calibrated yet.
+- The export dialog no longer says "Copied" when the browser refused to copy.
 
 ## [2.10.0] - 2026-12-20
 
