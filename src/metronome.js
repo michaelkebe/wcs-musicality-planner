@@ -11,7 +11,7 @@ const CLICK = {
   beat:   { freq: 880,  gain: 0.45, dur: 0.04 }  // A5: other beats
 };
 const LOOKAHEAD = 0.12, TICK_MS = 25;
-const metro = { ctx: null, master: null, bus: null, playing: false, timer: null, raf: null, g: 0, nextTime: 0, queue: [], curG: -1, endAt: null, range: null, taps: [], noise: null };
+const metro = { ctx: null, master: null, bus: null, playing: false, timer: null, raf: null, g: 0, nextTime: 0, queue: [], curG: null, endAt: null, range: null, taps: [], noise: null };
 
 function metroCalc() {
   const choreo = curChoreo(); const song = curSong(); const tl = computeTimeline(choreo, patMap());
@@ -135,7 +135,7 @@ function metroStart(opts = {}) {
   let fromG = null;
   if (ui.sel) { const pl = tl.placements.find(p => p.uid === ui.sel); if (pl) fromG = pl.start; }
   metro.range = playRange('song', music, tl, choreo, songLen, fromG);
-  metro.g = metro.range.first; metro.queue = []; metro.endAt = null; metro.curG = -1;
+  metro.g = metro.range.first; metro.queue = []; metro.endAt = null; metro.curG = null;
   // A count-in passes the exact start (may be earlier than the selected pattern).
   if (opts.fromG != null && opts.fromG >= 0 && opts.fromG < metro.range.end) metro.g = opts.fromG;
   if (countInActive()) resetCountIn(false, true); // e.g. Space pressed in the middle of a count-in
@@ -157,7 +157,7 @@ function metroStop(silent) {
   setPlayingClass(false);
   if (metro.ctx && metro.bus) newBus(); // silence clicks scheduled ahead
   clearInterval(metro.timer); cancelAnimationFrame(metro.raf);
-  metro.timer = null; metro.queue = []; metro.endAt = null; metro.curG = -1;
+  metro.timer = null; metro.queue = []; metro.endAt = null; metro.curG = null;
   if (!silent) render();
 }
 function unlockAudio() {
@@ -301,24 +301,16 @@ function applyNow(scroll) {
   document.querySelectorAll('.cell.now').forEach(el => el.classList.remove('now'));
   document.querySelectorAll('.chip.playing').forEach(el => el.classList.remove('playing'));
   const pos = document.getElementById('mPos');
-  const video = hasVideo(curSong()) && videoCalibrated(curSong().video) ? curSong().video : null;
-  if (video && playbackActive() && playbackG() !== null && playbackG() < 0) {
-    const g = playbackG(), beat = leadInBeat(g), feel = beatFeel({ beat });
-    const cell = document.querySelector(`.cell[data-g="${g}"]`); // none before the first full beat
-    if (cell) cell.classList.add('now');
-    if (pos) pos.innerHTML = `<b>Lead-in</b>${cell ? ` · <b class="mbeat">${beat}</b> <span class="feel ${feel}">${feel}</span>` : ''} · first 1 at ${fmtVideoTime(video.anchor)}`;
-    if (scroll && cell && state.settings.follow) scrollCellIntoView(cell);
-    return;
-  }
-  if (!playbackActive() || playbackG() === null || playbackG() < 0) {
-    if (pos) {
-      pos.innerHTML = playbackActive() ? 'Starting…' : '';
-    }
-    return;
-  }
-  const g = playbackG();
+  const g = playbackActive() ? playbackG() : null;
+  if (g === null) { if (pos) pos.innerHTML = playbackActive() ? 'Starting…' : ''; return; }
   const cell = document.querySelector(`.cell[data-g="${g}"]`);
   if (cell) cell.classList.add('now');
+  if (scroll && cell && state.settings.follow) scrollCellIntoView(cell);
+  if (g < 0) { // lead-in of a calibrated video; there is no cell before its first full beat
+    const beat = leadInBeat(g), feel = beatFeel({ beat });
+    if (pos) pos.innerHTML = `<b>Lead-in</b>${cell ? ` · <b class="mbeat">${beat}</b> <span class="feel ${feel}">${feel}</span>` : ''} · first 1 at ${fmtVideoTime(curSong().video.anchor)}`;
+    return;
+  }
   const { tl, music } = metroCalc();
   const m = music.counts[g];
   const pl = tl.placements.find(p => p.counts.some(x => x.g === g));
@@ -329,7 +321,6 @@ function applyNow(scroll) {
     const hit = pl && pl.p.hits.includes(c);
     pos.innerHTML = `<b>Count ${g + 1}</b> · ${esc(m.name)} · 8-ct ${m.eight} · <b class="mbeat">${m.beat}</b> <span class="feel ${beatFeel(m)}">${beatFeel(m)}</span> ${t}${pl ? ` · <span class="dot" style="--c:${pl.p.color}"></span>${esc(pl.p.name)} <b>${c}</b>${hit ? ' ★' : ''}` : ''}`;
   }
-  if (scroll && cell && state.settings.follow) scrollCellIntoView(cell);
 }
 function scrollCellIntoView(cell) {
   if (!cell || !cell.getBoundingClientRect) return;

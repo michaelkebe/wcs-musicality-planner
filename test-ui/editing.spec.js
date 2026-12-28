@@ -229,7 +229,7 @@ test('typed text survives an update of the page', async ({ page }) => {
 });
 
 test('with Loop off, making the song shorter than the playhead stops playback', async ({ page }) => {
-  await openApp(page, makeState([{ ...plain('a'), sections: [{ len: 32 }, { len: 32 }] }], { loop: false }));
+  await openApp(page, makeState(undefined, { loop: false }));
   await sidebarTab(page, 'song');
   await page.locator('[data-a=m-play]').click();
   await page.locator('.cell[data-g="50"]').click();

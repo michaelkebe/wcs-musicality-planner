@@ -105,6 +105,14 @@ function ytSeek(t, play) {
   }
 }
 
+// Plays the video from its beginning, including any lead-in before the calibrated first 1.
+function ytRestart() {
+  const v = curSong().video;
+  yt.curG = yt.lastG = videoCalibrated(v) ? videoCountAt(0, v) : null;
+  ytSeek(0, true);
+}
+function ytLoop() { yt.loopAt = performance.now(); ytRestart(); applyNow(false); }
+
 function ytTogglePlayback() {
   const song = curSong(); const v = song && song.video;
   if (!v) return;
@@ -117,27 +125,12 @@ function ytTogglePlayback() {
     try { yt.player.pauseVideo(); } catch (e) {}
     return;
   }
-  // With a selected pattern, start at that pattern's count; otherwise start the video from its
-  // beginning (time 0, including any lead-in before the calibrated first 1).
-  let fromG = null;
-  if (ui.sel) {
-    const { tl } = metroCalc();
-    const pl = tl.placements.find(p => p.uid === ui.sel);
-    if (pl) fromG = pl.start;
-  }
-  if (videoCalibrated(v)) {
-    if (fromG != null) {
-      yt.curG = fromG; yt.lastG = fromG;
-      ytSeek(Math.max(0, videoTimeAt(v, fromG)), true);
-    } else {
-      const g0 = videoCountAt(0, v);
-      yt.curG = g0; yt.lastG = g0;
-      ytSeek(0, true);
-    }
-  } else {
-    yt.curG = null; yt.lastG = null;
-    ytSeek(0, true);
-  }
+  // With a selected pattern, start at that pattern's count; otherwise from the beginning.
+  const pl = ui.sel && videoCalibrated(v) ? metroCalc().tl.placements.find(p => p.uid === ui.sel) : null;
+  if (pl) {
+    yt.curG = yt.lastG = pl.start;
+    ytSeek(videoTimeAt(v, pl.start), true);
+  } else ytRestart();
 }
 
 // Jump to song count g, keeping the current play/pause state. Returns true if it jumped.
@@ -189,10 +182,7 @@ function videoTick() {
   if (g >= r.end) {
     if (state.settings.loop) {
       if (performance.now() - yt.loopAt < 500) return;
-      yt.loopAt = performance.now();
-      const g0 = videoCountAt(0, v);
-      ytSeek(0, true);
-      yt.curG = g0; yt.lastG = g0; applyNow(false);
+      ytLoop();
     } else ytPauseAtEnd();
     return;
   }
@@ -234,10 +224,7 @@ function handleYtState(data) {
     render();
   } else if (data === 0 && yt.playing && state.settings.loop) {
     // The video ended before the timeline did (or it isn't calibrated, so there is no timeline end).
-    const v = curSong().video, g0 = videoCalibrated(v) ? videoCountAt(0, v) : null;
-    yt.loopAt = performance.now();
-    ytSeek(0, true);
-    yt.curG = g0; yt.lastG = g0; applyNow(false);
+    ytLoop();
   } else if (data === 2 || data === 0 || data === 5 || data === -1) {
     if (data === 2 || data === 0) yt.wantPlaying = false;
     yt.playing = false; yt.buffering = false; yt.curG = null; yt.lastG = null;

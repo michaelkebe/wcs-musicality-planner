@@ -86,8 +86,8 @@ document.addEventListener('click', ev => {
     case 'choreo-clear':
       if (!ui.choreoClearArm) { ui.choreoClearArm = true; render(); break; }
       ui.choreoClearArm = false; choreo.items = []; ui.sel = null; changed(); toast('Choreography cleared'); break;
-    case 'choreo-new': { stopAllPlayback(); const n = { id: uid(), name: 'Choreography ' + (state.choreographies.length + 1), start: 1, items: [] }; state.choreographies.push(n); state.currentChoreo = n.id; ui.sel = null; ui.choreoRenaming = false; changed(); break; }
-    case 'choreo-dup': { stopAllPlayback(); const n = JSON.parse(JSON.stringify(choreo)); n.id = uid(); n.name = choreo.name + ' (copy)'; n.items.forEach(it => it.uid = uid()); state.choreographies.push(n); state.currentChoreo = n.id; ui.sel = null; ui.choreoRenaming = false; changed(); break; }
+    case 'choreo-new': { stopAllPlayback(); const n = { id: uid(), name: 'Choreography ' + (state.choreographies.length + 1), start: 1, items: [] }; state.choreographies.push(n); state.currentChoreo = n.id; resetChoreoUi(); changed(); break; }
+    case 'choreo-dup': { stopAllPlayback(); const n = JSON.parse(JSON.stringify(choreo)); n.id = uid(); n.name = choreo.name + ' (copy)'; n.items.forEach(it => it.uid = uid()); state.choreographies.push(n); state.currentChoreo = n.id; resetChoreoUi(); changed(); break; }
     case 'choreo-ren': if (isNarrow()) ui.tab = 'timeline'; ui.choreoRenaming = true; render(); setTimeout(() => { const i = document.getElementById('choreoRenameInp'); if (i) { i.focus(); i.select(); } }, 0); break;
     case 'choreo-ren-ok': { const i = document.getElementById('choreoRenameInp'); if (i && i.value.trim()) choreo.name = i.value.trim(); ui.choreoRenaming = false; changed(); break; }
     case 'choreo-del':
@@ -95,7 +95,7 @@ document.addEventListener('click', ev => {
       ui.delChoreoArm = false; stopAllPlayback();
       if (state.choreographies.length <= 1) { choreo.items = []; choreo.name = 'Choreography 1'; choreo.start = 1; }
       else { state.choreographies = state.choreographies.filter(x => x.id !== choreo.id); state.currentChoreo = state.choreographies[0].id; }
-      ui.sel = null; ui.choreoRenaming = false; changed(); break;
+      resetChoreoUi(); changed(); break;
     case 'sec-add': curSong().sections.push({ len: 32 }); changed(); break;
     case 'sec-del': { const secs = curSong().sections; if (secs.length > 1) { secs.splice(+el.dataset.i, 1); changed(); } break; }
     case 'sec-up': case 'sec-down': {
@@ -106,12 +106,12 @@ document.addEventListener('click', ev => {
       const v = el.dataset.v; const ph = () => ({ len: 32 });
       curSong().sections = v === '4' ? [ph(), ph(), ph(), ph()] : Array.from({ length: 8 }, ph);
       changed(); break; }
-    case 'song-new': { stopAllPlayback(); const song = { id: uid(), name: 'Song ' + (state.songs.length + 1), bpm: curSong().bpm, sections: [1, 2, 3, 4].map(() => ({ len: 32 })) }; state.songs.push(song); state.currentSong = song.id; ui.songRenaming = false; ui.videoDraft = null; ui.videoErr = ''; ui.videoRemoveArm = false; changed(); break; }
+    case 'song-new': { stopAllPlayback(); const song = { id: uid(), name: 'Song ' + (state.songs.length + 1), bpm: curSong().bpm, sections: [1, 2, 3, 4].map(() => ({ len: 32 })) }; state.songs.push(song); state.currentSong = song.id; resetSongUi(); changed(); break; }
     case 'song-dup': {
       stopAllPlayback();
       const song = JSON.parse(JSON.stringify(curSong()));
       song.id = uid(); song.name = curSong().name + ' (copy)';
-      state.songs.push(song); state.currentSong = song.id; ui.songRenaming = false; ui.videoDraft = null; ui.videoErr = ''; ui.videoRemoveArm = false; changed(); break; }
+      state.songs.push(song); state.currentSong = song.id; resetSongUi(); changed(); break; }
     case 'song-ren': ui.tab = 'song'; ui.songRenaming = true; render(); setTimeout(() => { const i = document.getElementById('songRenameInp'); if (i) { i.focus(); i.select(); } }, 0); break;
     case 'song-ren-ok': { const i = document.getElementById('songRenameInp'); if (i && i.value.trim()) curSong().name = i.value.trim(); ui.songRenaming = false; changed(); break; }
     case 'song-ren-cancel': ui.songRenaming = false; render(); break;
@@ -120,11 +120,11 @@ document.addEventListener('click', ev => {
       ui.delSongArm = false; stopAllPlayback();
       if (state.songs.length <= 1) { const song = curSong(); song.name = 'Song 1'; song.sections = [{ len: 32 }]; delete song.video; }
       else { state.songs = state.songs.filter(x => x.id !== state.currentSong); state.currentSong = state.songs[0].id; }
-      ui.songRenaming = false; ui.videoDraft = null; ui.videoErr = ''; ui.videoRemoveArm = false; changed(); break;
+      resetSongUi(); changed(); break;
     case 'song-exp': exportPayload('Export song structure', `wcs-song-${slug(curSong().name)}.json`, songBundle(curSong())); break;
     case 'reset':
       if (!ui.resetArm) { ui.resetArm = true; render(); break; }
-      ui.resetArm = false; ui.menu = false; stopAllPlayback(); state = defaultState(); ui.sel = null; ui.songRenaming = false; ui.choreoRenaming = false; ui.videoDraft = null; ui.videoErr = ''; ui.videoRemoveArm = false; changed(); toast('Reset to defaults'); break;
+      ui.resetArm = false; ui.menu = false; stopAllPlayback(); state = defaultState(); resetSongUi(); resetChoreoUi(); changed(); toast('Reset to defaults'); break;
     case 'yt-load':
       ytLoadUrl(document.getElementById('ytUrl') ? document.getElementById('ytUrl').value : (ui.videoDraft ? ui.videoDraft.value : ''));
       break;
@@ -259,13 +259,12 @@ document.addEventListener('change', ev => {
   disarm(); // e.g. another song picked with the keyboard: Delete must not stay armed for it
   if (el.id === 'songSel') {
     stopAllPlayback();
-    state.currentSong = el.value; ui.sel = null; ui.songRenaming = false;
-    ui.videoDraft = null; ui.videoErr = ''; ui.videoRemoveArm = false;
+    state.currentSong = el.value; ui.sel = null; resetSongUi();
     changed(); return;
   }
   if (el.id === 'choreoSel') {
     stopAllPlayback();
-    state.currentChoreo = el.value; ui.sel = null; ui.choreoRenaming = false;
+    state.currentChoreo = el.value; resetChoreoUi();
     changed(); return;
   }
   const a = el.dataset.a; if (!a) return;

@@ -74,6 +74,9 @@ function discardUnreadable() {
 }
 let state = loadInitial();
 let ui = { tab: isNarrow() ? 'timeline' : 'patterns', opts: false, menu: false, sel: null, dragUid: null, dirty: false, delChoreoArm: false, delSongArm: false, resetArm: false, choreoClearArm: false, fillArm: false, report: null, videoDraft: null, videoErr: '', videoRemoveArm: false, discardArm: false };
+// What must not carry over when another song / choreography becomes the current one.
+function resetSongUi() { ui.songRenaming = false; ui.videoDraft = null; ui.videoErr = ''; ui.videoRemoveArm = false; }
+function resetChoreoUi() { ui.sel = null; ui.choreoRenaming = false; }
 /* Buttons that need a second click: data-a -> the `ui` flag that arms it and its label while not armed. */
 const ARM = {
   'song-del': { flag: 'delSongArm', idle: '✕' },

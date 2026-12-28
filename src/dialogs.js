@@ -25,7 +25,7 @@ function renderEditor() {
     <div class="f"><label>Length (counts)</label>
       <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
         ${LEN_PRESETS.map(n => `<button class="${e.len === n ? 'on' : ''}" data-a="e-len" data-v="${n}">${n}</button>`).join('')}
-        <span class="small muted">or</span><input type="number" id="pLen" min="2" max="64" value="${e.len}" style="width:70px">
+        <span class="small muted">or</span><input type="number" id="pLen" min="2" max="${PATTERN_LEN_MAX}" value="${e.len}" style="width:70px">
       </div></div>
     <div class="f"><label>Potential Hit Points: the counts of the pattern that can hit a 1 in the music</label>
       <div class="hitpick">${hitPicker(e)}</div></div>
@@ -54,7 +54,7 @@ function syncEditFields() {
   if (n) edit.name = n.value;
   if (no) edit.note = no.value;
   if (ln) {
-    edit.len = clampInt(ln.value, 2, 64, 6); // same maximum as normalize()
+    edit.len = clampInt(ln.value, 2, PATTERN_LEN_MAX, 6);
     edit.hits = edit.hits.filter(h => h <= edit.len);
     if (ln.value !== String(edit.len)) ln.value = edit.len;
   }
@@ -287,7 +287,6 @@ function doImport() {
   stopAllPlayback();
   const msg = importPayload(d, mode);
   if (!msg) { render(); return; }
-  ui.videoDraft = null; ui.videoErr = ''; ui.videoRemoveArm = false;
-  ui.songRenaming = false; ui.choreoRenaming = false;
-  closeModal(); ui.sel = null; changed(); toast(msg);
+  resetSongUi(); resetChoreoUi();
+  closeModal(); changed(); toast(msg);
 }

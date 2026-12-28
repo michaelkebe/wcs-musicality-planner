@@ -496,6 +496,7 @@ function cleanSections(arr) {
     });
   return out.length ? out : [{ len: 32 }];
 }
+const PATTERN_LEN_MAX = 64;
 function normalize(d) {
   const ds = d.settings && typeof d.settings === 'object' && !Array.isArray(d.settings) ? d.settings : {};
   // Older files stored one global tempo; songs now carry their own. Give songs without a bpm the old one.
@@ -516,7 +517,7 @@ function normalize(d) {
     const id = safeId(p.id, usedPids);
     // A duplicate gets a new id too, but items keep pointing at the pattern that kept the old one.
     if (old && !usedPids.has(old) && !pidFix.has(old)) pidFix.set(old, id);
-    const len = clampInt(p.len, 1, 64, 6);
+    const len = clampInt(p.len, 1, PATTERN_LEN_MAX, 6);
     const hits = (Array.isArray(p.hits) ? p.hits : [])
       .map(h => Math.round(safeNumber(h, NaN))).filter(h => h >= 1 && h <= len);
     return {

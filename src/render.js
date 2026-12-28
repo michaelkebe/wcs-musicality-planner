@@ -61,7 +61,9 @@ function render() {
   const choreo = curChoreo(); const pm = patMap();
   syncVideoMount();
   const tl = computeTimeline(choreo, pm);
-  const music = buildMusic(curSong().sections, tl.endG);
+  // Look ahead by the longest section, so there is always a next phrase change and the library badges
+  // see where a long pattern would land. The grid only draws up to displayEnd().
+  const music = buildMusic(curSong().sections, tl.endG + 128);
   const app = document.getElementById('app');
   // 'timeline' is a narrow-layout destination only; on wide screens the main panels are
   // always visible and the sidebar falls back to the pattern library.
@@ -121,7 +123,7 @@ function render() {
         <button data-a="tab" data-v="song" class="${tab === 'song' ? 'on' : ''}">Song structure</button>
         <button data-a="tab" data-v="help" class="${tab === 'help' ? 'on' : ''}">Help</button>
       </div>
-      ${tab === 'patterns' ? renderLibrary(tl) : tab === 'song' ? renderSong() : renderHelp()}
+      ${tab === 'patterns' ? renderLibrary(tl, music) : tab === 'song' ? renderSong() : renderHelp()}
     </aside>
     <main>
       ${renderChoreography(choreo, tl, music)}
@@ -161,9 +163,7 @@ function nextFit(p, tl, music) {
   });
 }
 
-function renderLibrary(tl) {
-  // The drawn timeline can end before the hit points of a long pattern, so look further ahead here.
-  const music = buildMusic(curSong().sections, tl.endG + Math.max(0, ...state.patterns.map(p => p.len)));
+function renderLibrary(tl, music) {
   return `
   <h2>Pattern library <span class="grow"></span><button class="sm" data-a="pat-lib-exp" title="Download every pattern as one JSON file">Export library</button><button class="sm primary" data-a="pat-new">+ Pattern</button></h2>
   <div class="small muted" style="margin-bottom:8px">Click a pattern to add it to the choreography. The badges show where each hit point would land if you added the pattern <b>next</b>.</div>
@@ -305,8 +305,6 @@ function renderChoreography(choreo, tl, music) {
   const end = music.counts[tl.endG];
   let toPhrase = null;
   for (let g = tl.endG; g < music.counts.length; g++) if (music.counts[g].target === 'phrase') { toPhrase = g - tl.endG; break; }
-  // No phrase change left on the drawn timeline: the next one is where the song ends.
-  if (toPhrase === null) toPhrase = music.counts.length - tl.endG;
   let toOne = null;
   for (let g = tl.endG; g < music.counts.length; g++) if (music.counts[g].beat === 1) { toOne = g - tl.endG; break; }
   const hitsAll = tl.placements.flatMap(pl => pl.hits.filter(h => h.g != null).map(h => targetOf(music.counts[h.g], state.settings.showFives)));
@@ -363,7 +361,7 @@ function renderVideoPanel() {
 
 // The beats of a calibrated video before the song's first 1. Display only: they carry no patterns or targets.
 function renderLeadIn(video) {
-  const n = videoCalibrated(video) ? leadInBeats(video) : 0;
+  const n = leadInBeats(video); // 0 when not calibrated
   if (!n) return '';
   let html = `<div class="sec-h lead">Lead-in <span class="muted">${n} beat${n === 1 ? '' : 's'} before the first 1</span></div>`;
   for (let row = -Math.ceil(n / 8) * 8; row < 0; row += 8) {
