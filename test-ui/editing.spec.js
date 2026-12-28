@@ -169,3 +169,10 @@ test('a cancelled drag is forgotten', async ({ page }) => {
   });
   await expect(page.locator('.chip .name')).toHaveText(['Eight', 'Six']);
 });
+
+test('the start count can be stepped with the arrow keys', async ({ page }) => {
+  await openApp(page, makeState());
+  await page.locator('[data-a=choreo-start]').focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');
+  await expect(page.locator('.stats')).toContainText('from count 4');
+});

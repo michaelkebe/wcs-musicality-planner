@@ -12,9 +12,11 @@ function posText(m) {
 /* ---------- RENDER ---------- */
 // Selector for an <input> that should keep focus across a re-render (e.g. a song length that is
 // stepped with the spinner/arrow keys). Buttons are excluded: reactivating one after a re-render
-// would make Space press the button instead of toggling playback.
+// would make Space press the button instead of toggling playback; the same goes for the checkboxes
+// and sliders in the main panels and the player bar.
 function focusSelector(el) {
   if (!el || el.tagName !== 'INPUT' || !el.dataset || !el.dataset.a) return null;
+  if ((el.type === 'checkbox' || el.type === 'range') && !el.closest('.side')) return null;
   return ['a', 'i', 'id', 'uid', 'v'].filter(k => el.dataset[k] !== undefined)
     .map(k => `[data-${k}="${CSS.escape(el.dataset[k])}"]`).join('');
 }
@@ -124,7 +126,7 @@ function render() {
   document.body.classList.toggle('m-view-main', ui.tab === 'timeline');
   updateViewportMetrics();
   const side = app.querySelector('.side');
-  if (keepFocus && side) { const el = side.querySelector(keepFocus); if (el) el.focus({ preventScroll: true }); }
+  if (keepFocus) { const el = app.querySelector(keepFocus); if (el) el.focus({ preventScroll: true }); }
   if (side) side.scrollTop = sideScroll;
   bindDnD();
   yt.uncalNotified = false;
