@@ -392,8 +392,8 @@ function ytTapBeat() {
   const t = ytNowTime(); if (t == null) return;
   const last = yt.taps[yt.taps.length - 1];
   if (last != null) {
-    if (t - last < 0.12) return;
-    if (t - last > 2) yt.taps = [];
+    if (Math.abs(t - last) < 0.12) return;
+    if (t < last || t - last > 2) yt.taps = []; // the video was rewound, or a long pause: start over
   }
   yt.taps.push(t);
   if (yt.taps.length > YT_MAX_TAPS) yt.taps = yt.taps.slice(-YT_MAX_TAPS);

@@ -168,3 +168,18 @@ test('a video that cannot be embedded shows why, and the song stays editable', a
   await page.locator('[data-a=sec-add]').click();
   expect((await savedState(page)).songs[0].sections).toHaveLength(2);
 });
+
+test('tapping starts over after the video was rewound', async ({ page }) => {
+  await openVideo(page);
+  const tap = async (n, ms) => { for (let i = 0; i < n; i++) { await press(page, 't'); await run(page, ms); } };
+  await page.locator('[data-a=m-play]').click();
+  await run(page, 8000);
+  await tap(4, 500);
+  await press(page, 'Space');
+  await run(page, 300);
+  await press(page, 'Space'); // plays from the beginning
+  await run(page, 1000);
+  await tap(8, 400);
+  expect(await page.evaluate('yt.taps.length')).toBe(8);
+  expect((await savedState(page)).songs[0].video.beat).toBeCloseTo(0.4, 1);
+});
