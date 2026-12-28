@@ -113,3 +113,10 @@ test('the Song tab shows tempo changes from the player bar', async ({ page }) =>
   await page.locator('#mBpmRange').fill('90');
   await expect(page.locator('.side h2')).toContainText('90 BPM');
 });
+
+test('holding Space starts playback once', async ({ page }) => {
+  await openApp(page, makeState());
+  await page.keyboard.down('Space');
+  await page.keyboard.down('Space'); // a repeat, like a held key sends
+  await expect(page.locator('[data-a=m-play]')).toContainText('Stop');
+});

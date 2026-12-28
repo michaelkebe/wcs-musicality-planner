@@ -315,7 +315,7 @@ document.addEventListener('keydown', ev => {
   const modalOpen = !!document.querySelector('#modal-root .ov');
   const inField = ev.target.closest('input, textarea, select, [contenteditable]');
   if ((ev.code === 'Space' || ev.key === ' ') && !ev.target.closest('input, textarea, select, button, [contenteditable]') && !modalOpen) {
-    ev.preventDefault(); togglePlayback();
+    ev.preventDefault(); if (!ev.repeat) togglePlayback();
   }
   if ((ev.key === 'c' || ev.key === 'C') && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.repeat &&
       !inField && !modalOpen && !hasVideo(curSong())) {
