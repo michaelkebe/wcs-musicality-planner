@@ -8,7 +8,9 @@ const port = Number(process.argv[3] || process.env.PORT || 8080);
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
 
 createServer(async (req, res) => {
-  let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  let path;
+  try { path = decodeURIComponent(new URL(req.url, 'http://x').pathname); }
+  catch { res.writeHead(400).end('Bad request'); return; } // e.g. "/%"; uncaught it would end the server
   if (path.endsWith('/')) path += 'index.html';
   const file = normalize(join(dir, path));
   // Compare whole path segments: a bare prefix check lets "src-secret" pass for "src".
