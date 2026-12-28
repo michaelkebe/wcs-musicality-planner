@@ -3,7 +3,20 @@
 /* ---------- EVENTS ---------- */
 function findItem(u) { const c = curChoreo(); const i = c.items.findIndex(x => x.uid === u); return [c, i]; }
 
+// Disarms every armed button except `keep` (a data-a). It changes the labels in place: a render()
+// here would discard text that is being typed, e.g. in a rename field.
+function disarm(keep) {
+  const idle = (a, label) => document.querySelectorAll(`[data-a="${a}"]`).forEach(b => { b.textContent = label; b.classList.remove('armed'); });
+  for (const [a, { flag, idle: label }] of Object.entries(ARM)) {
+    if (a !== keep && ui[flag]) { ui[flag] = false; idle(a, label); }
+  }
+  if (keep !== 'e-del' && edit && edit.delArm) { edit.delArm = false; idle('e-del', 'Delete'); }
+  if (keep !== 'unreadable-discard' && ui.discardArm) { ui.discardArm = false; updateNotices(); }
+}
+
 document.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-a]');
+  disarm(el ? el.dataset.a : null);
   // Clicks on beats while playing (or right after a seek) only seek; they don't select patterns.
   const cellAtClick = ev.target.closest('.cell[data-g]');
   if (cellAtClick) {
@@ -15,17 +28,9 @@ document.addEventListener('click', ev => {
     // Stopped video-backed song with a calibration: seek the paused video to that beat.
     if (hasVideo(curSong()) && !yt.playing && videoCalibrated(curSong().video)) ytSeekG(+cellAtClick.dataset.g);
   }
-  const el = ev.target.closest('[data-a]');
   if (ui.menu && !ev.target.closest('.menuwrap')) { ui.menu = false; render(); }
   if (!el) return;
   const a = el.dataset.a; const choreo = curChoreo();
-  if (a !== 'choreo-del' && ui.delChoreoArm) { ui.delChoreoArm = false; }
-  if (a !== 'song-del' && ui.delSongArm) { ui.delSongArm = false; }
-  if (a !== 'reset' && ui.resetArm) { ui.resetArm = false; }
-  if (a !== 'choreo-fill' && ui.fillArm) { ui.fillArm = false; render(); }
-  if (a !== 'choreo-clear' && ui.choreoClearArm) { ui.choreoClearArm = false; render(); }
-  if (a !== 'yt-remove' && ui.videoRemoveArm) { ui.videoRemoveArm = false; }
-  if (a !== 'unreadable-discard' && ui.discardArm) { ui.discardArm = false; updateNotices(); }
   switch (a) {
     case 'tab': {
       const was = ui.tab; ui.tab = el.dataset.v;
@@ -225,6 +230,7 @@ document.addEventListener('click', ev => {
 
 document.addEventListener('change', ev => {
   const el = ev.target;
+  disarm(); // e.g. another song picked with the keyboard: Delete must not stay armed for it
   if (el.id === 'songSel') {
     stopAllPlayback();
     state.currentSong = el.value; ui.sel = null; ui.songRenaming = false;
@@ -233,7 +239,7 @@ document.addEventListener('change', ev => {
   }
   if (el.id === 'choreoSel') {
     stopAllPlayback();
-    state.currentChoreo = el.value; ui.sel = null; ui.choreoRenaming = false; ui.choreoClearArm = false; ui.fillArm = false;
+    state.currentChoreo = el.value; ui.sel = null; ui.choreoRenaming = false;
     changed(); return;
   }
   const a = el.dataset.a; if (!a) return;
@@ -266,6 +272,7 @@ document.addEventListener('pointerdown', ev => {
     const videoMode = hasVideo(curSong());
     const canSync = !videoMode || videoCalibrated(curSong().video);
     ev.preventDefault(); lastCellPress = performance.now();
+    disarm(); // the render below can swallow the click that would do it
     // While playing, pressing a beat jumps playback there and does not select a pattern.
     if (playbackActive() && canSync) {
       if (videoMode) ytSeekG(g); else metroSeek(g);

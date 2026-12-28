@@ -75,7 +75,7 @@ function render() {
       <button data-a="song-new" title="New song structure" aria-label="New song structure">＋</button>
       <button data-a="song-dup" title="Duplicate song structure" aria-label="Duplicate song structure">⧉</button>
       <button data-a="song-ren" title="Rename song structure" aria-label="Rename song structure">✎</button>
-      <button data-a="song-del" title="Delete song structure" aria-label="Delete song structure" ${ui.delSongArm ? 'class="armed"' : ''}>${ui.delSongArm ? 'Delete?' : '✕'}</button>
+      <button data-a="song-del" title="Delete song structure" aria-label="Delete song structure" ${ui.delSongArm ? 'class="armed"' : ''}>${ui.delSongArm ? 'Delete?' : ARM['song-del'].idle}</button>
     </span>
     <span class="libgroup">
       <span class="lbl">Choreography</span>
@@ -83,7 +83,7 @@ function render() {
       <button data-a="choreo-new" title="New choreography" aria-label="New choreography">＋</button>
       <button data-a="choreo-dup" title="Duplicate choreography" aria-label="Duplicate choreography">⧉</button>
       <button data-a="choreo-ren" title="Rename choreography" aria-label="Rename choreography">✎</button>
-      <button data-a="choreo-del" title="Delete choreography" aria-label="Delete choreography" ${ui.delChoreoArm ? 'class="armed"' : ''}>${ui.delChoreoArm ? 'Delete?' : '✕'}</button>
+      <button data-a="choreo-del" title="Delete choreography" aria-label="Delete choreography" ${ui.delChoreoArm ? 'class="armed"' : ''}>${ui.delChoreoArm ? 'Delete?' : ARM['choreo-del'].idle}</button>
     </span>
     <span class="grow"></span>
     <span class="themebar" role="group" aria-label="Theme">${THEMES.map(t => `<button data-a="theme" data-v="${t}" class="${theme === t ? 'on' : ''}" title="${t === 'system' ? 'Follow the device theme' : THEME_LABEL[t] + ' theme'}" aria-label="${THEME_LABEL[t]} theme" aria-pressed="${theme === t}"><span class="t-ico" aria-hidden="true">${THEME_ICON[t]}</span><span class="t-lbl">${THEME_LABEL[t]}</span></button>`).join('')}</span>
@@ -92,7 +92,7 @@ function render() {
       ${ui.menu ? `<div class="menu" role="menu">
         <button role="menuitem" data-a="import">Import…</button>
         <button role="menuitem" data-a="export" title="Download everything as one JSON file">Export all${ui.dirty ? ' •' : ''}</button>
-        <button role="menuitem" class="danger" data-a="reset" title="Restore the default patterns, songs and choreographies">${ui.resetArm ? 'Click again to reset' : 'Reset'}</button>
+        <button role="menuitem" class="danger" data-a="reset" title="Restore the default patterns, songs and choreographies">${ui.resetArm ? 'Click again to reset' : ARM['reset'].idle}</button>
         <button role="menuitem" data-a="report-bug" title="Report a bug on GitHub">🐞 Report a bug</button>
       </div>` : ''}
     </span>
@@ -248,7 +248,7 @@ function renderSongVideo(song) {
     <div class="yt-urlrow">
       <input type="url" id="ytUrl" data-a="yt-url" data-v="video" spellcheck="false" value="${esc(urlVal)}" placeholder="Paste a YouTube link, e.g. https://www.youtube.com/watch?v=…" aria-label="YouTube link">
       <button class="sm primary" data-a="yt-load">Load</button>
-      ${v ? `<button class="sm danger" data-a="yt-remove">${ui.videoRemoveArm ? 'Click again to remove' : 'Remove'}</button>` : ''}
+      ${v ? `<button class="sm danger" data-a="yt-remove">${ui.videoRemoveArm ? 'Click again to remove' : ARM['yt-remove'].idle}</button>` : ''}
     </div>
     ${ui.videoErr ? `<div class="small yterr">${esc(ui.videoErr)}</div>` : ''}
     ${v ? body : '<div class="small muted" style="margin-top:5px">No video linked. With a YouTube video this song plays the video instead of the metronome; loading it needs an internet connection.</div>'}
@@ -295,9 +295,9 @@ function renderChoreography(choreo, tl, music) {
       ${ui.choreoRenaming ? `<input id="choreoRenameInp" type="text" value="${esc(choreo.name)}"> <button class="sm primary" data-a="choreo-ren-ok">OK</button>` : `<span class="muted">${esc(choreo.name)}</span>`}
       <span style="flex:1"></span>
       <label class="small muted">Start at count <input type="number" min="1" max="512" value="${choreo.start}" data-a="choreo-start" style="width:68px"></label>
-      <button class="sm primary" data-a="choreo-fill" title="Replace this choreography with patterns from the library so a hit point lands on every phrase change (small 1s when possible)">${ui.fillArm ? 'Replace choreography?' : 'Fill for phrases'}</button>
+      <button class="sm primary" data-a="choreo-fill" title="Replace this choreography with patterns from the library so a hit point lands on every phrase change (small 1s when possible)">${ui.fillArm ? 'Replace choreography?' : ARM['choreo-fill'].idle}</button>
       ${choreo.items.length ? `<button class="sm" data-a="choreo-exp" title="Download this choreography as a JSON file (with the patterns it uses)">Export choreography</button>` : ''}
-      ${choreo.items.length ? `<button class="sm danger" data-a="choreo-clear">${ui.choreoClearArm ? 'Click again to clear' : 'Clear'}</button>` : ''}
+      ${choreo.items.length ? `<button class="sm danger" data-a="choreo-clear">${ui.choreoClearArm ? 'Click again to clear' : ARM['choreo-clear'].idle}</button>` : ''}
     </div>
     <div class="strip" id="strip">
       ${choreo.items.length ? choreo.items.map((it, i) => {

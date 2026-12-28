@@ -3,6 +3,51 @@ const { test, expect, makeState, openApp, savedState, sidebarTab } = require('./
 
 const plain = id => ({ id, name: 'Song ' + id, bpm: 120, sections: [{ len: 32 }] });
 
+test('picking another song disarms Delete', async ({ page }) => {
+  await openApp(page, makeState([plain('a'), plain('b')]));
+  const del = page.locator('[data-a=song-del]');
+  await del.click();
+  await expect(del).toHaveText('Delete?');
+  await page.locator('#songSel').selectOption('b');
+  await expect(del).toHaveText('✕');
+  await del.click();
+  expect((await savedState(page)).songs).toHaveLength(2);
+  await del.click();
+  expect((await savedState(page)).songs.map(s => s.id)).toEqual(['a']);
+});
+
+test('a click on empty space or a beat disarms Clear', async ({ page }) => {
+  await openApp(page, makeState());
+  const clear = page.locator('[data-a=choreo-clear]');
+  for (const other of ['.stats', '.cell[data-g="0"]', '.cell[data-g="40"]']) {
+    await clear.click();
+    await expect(clear).toHaveText('Click again to clear');
+    await page.locator(other).click({ position: { x: 3, y: 3 } });
+    await expect(clear).toHaveText('Clear');
+  }
+  await expect(page.locator('.chip')).toHaveCount(2);
+});
+
+test('disarming keeps the text typed into a rename field', async ({ page }) => {
+  await openApp(page, makeState());
+  await page.locator('[data-a=choreo-ren]').click();
+  await page.locator('#choreoRenameInp').fill('New name');
+  await page.locator('[data-a=choreo-ren-ok]').focus(); // the field's change event comes before arming
+  await page.evaluate(() => { ui.choreoClearArm = true; });
+  await page.locator('[data-a=choreo-ren-ok]').click();
+  expect((await savedState(page)).choreographies[0].name).toBe('New name');
+});
+
+test('another click in the pattern editor disarms Delete', async ({ page }) => {
+  await openApp(page, makeState());
+  await page.locator('[data-a=pat-edit]').first().click();
+  const del = page.locator('[data-a=e-del]');
+  await del.click();
+  await expect(del).toHaveText('Click again: delete everywhere');
+  await page.locator('[data-a=e-hit]').first().click();
+  await expect(del).toHaveText('Delete');
+});
+
 test('decimals in number fields are rounded', async ({ page }) => {
   await openApp(page, makeState());
   const enter = async (sel, v) => { await page.locator(sel).first().fill(v); await page.locator(sel).first().press('Tab'); };

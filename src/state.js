@@ -74,6 +74,15 @@ function discardUnreadable() {
 }
 let state = loadInitial();
 let ui = { tab: isNarrow() ? 'timeline' : 'patterns', opts: false, menu: false, sel: null, dragUid: null, dirty: false, delChoreoArm: false, delSongArm: false, resetArm: false, choreoClearArm: false, fillArm: false, report: null, videoDraft: null, videoErr: '', videoRemoveArm: false, discardArm: false };
+/* Buttons that need a second click: data-a -> the `ui` flag that arms it and its label while not armed. */
+const ARM = {
+  'song-del': { flag: 'delSongArm', idle: '✕' },
+  'choreo-del': { flag: 'delChoreoArm', idle: '✕' },
+  'choreo-clear': { flag: 'choreoClearArm', idle: 'Clear' },
+  'choreo-fill': { flag: 'fillArm', idle: 'Fill for phrases' },
+  'yt-remove': { flag: 'videoRemoveArm', idle: 'Remove' },
+  'reset': { flag: 'resetArm', idle: 'Reset' }
+};
 const patMap = () => Object.fromEntries(state.patterns.map(p => [p.id, p]));
 const curChoreo = () => state.choreographies.find(c => c.id === state.currentChoreo);
 const curSong = () => state.songs.find(s => s.id === state.currentSong) || state.songs[0];
