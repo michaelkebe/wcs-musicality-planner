@@ -228,6 +228,20 @@ document.addEventListener('click', ev => {
   }
 });
 
+/* Pressing the mouse on a button first takes the focus from a text field, which fires its 'change'.
+   A render() at that moment would replace the button under the pointer and swallow the click, so
+   it waits until the press is over. */
+let pressing = false, renderDue = false;
+function endPress() { pressing = false; if (renderDue) { renderDue = false; render(); } }
+document.addEventListener('mousedown', ev => { if (ev.button === 0) pressing = true; }, true);
+document.addEventListener('mouseup', () => setTimeout(endPress, 0)); // for a press that is not a click
+document.addEventListener('dragend', endPress);
+window.addEventListener('click', endPress); // on window: after the click handler above
+function fieldChanged() {
+  if (!pressing) { changed(); return; }
+  ui.dirty = true; persist(); renderDue = true;
+}
+
 document.addEventListener('change', ev => {
   const el = ev.target;
   disarm(); // e.g. another song picked with the keyboard: Delete must not stay armed for it
@@ -243,13 +257,13 @@ document.addEventListener('change', ev => {
     changed(); return;
   }
   const a = el.dataset.a; if (!a) return;
-  if (a === 'choreo-start') { curChoreo().start = clampInt(el.value, 1, 512, 1); changed(); }
-  else if (a === 'sec-len') { curSong().sections[+el.dataset.i].len = clampInt(el.value, 1, 128, 8); changed(); }
+  if (a === 'choreo-start') { curChoreo().start = clampInt(el.value, 1, 512, 1); fieldChanged(); }
+  else if (a === 'sec-len') { curSong().sections[+el.dataset.i].len = clampInt(el.value, 1, 128, 8); fieldChanged(); }
   else if (a === 'sec-name') {
     const s = curSong().sections[+el.dataset.i]; if (!s) return;
     const name = el.value.trim().slice(0, 64);
     if (name) s.name = name; else delete s.name;
-    changed();
+    fieldChanged();
   }
   else if (a === 'set-fives') { state.settings.showFives = el.checked; changed(); }
   else if (a === 'set-only') { state.settings.onlyTargets = el.checked; changed(); }

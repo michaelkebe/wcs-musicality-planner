@@ -176,3 +176,20 @@ test('the start count can be stepped with the arrow keys', async ({ page }) => {
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');
   await expect(page.locator('.stats')).toContainText('from count 4');
 });
+
+test('the first click after typing into a field counts', async ({ page }) => {
+  await openApp(page, makeState());
+  await sidebarTab(page, 'song');
+  const name = page.locator('[data-a=sec-name]').first(), len = page.locator('[data-a=sec-len]').first();
+  await name.fill('Intro');
+  await page.locator('[data-a=sec-add]').click();
+  await expect(page.locator('[data-a=sec-name]')).toHaveCount(3);
+  await expect(name).toHaveValue('Intro');
+  await name.fill('Verse');
+  await len.click(); // into the next field
+  await expect(len).toBeFocused();
+  await expect(page.locator('.sec-h').first()).toContainText('Verse');
+  await len.fill('16');
+  await page.locator('.stats').click(); // empty space
+  await expect(page.locator('.sec-h').first()).toContainText('counts 1–16');
+});

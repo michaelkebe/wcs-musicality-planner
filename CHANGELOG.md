@@ -39,6 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   no longer moves a card.
 - In a file with duplicate pattern IDs, choreographies keep using the first pattern with that ID.
 - "Start at count" keeps the focus while you step it with the arrow keys.
+- The first click on a button after typing into a field (section name, section length, "Start at count") works.
+  Before, it only took over the typed value and had to be repeated.
 
 ## [2.10.0] - 2026-12-20
 
