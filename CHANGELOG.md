@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.12.0] - 2026-12-28
+
 ### Added
 
 - The timeline of a calibrated video song shows the lead-in: the beats before the song's first 1. The playhead runs
