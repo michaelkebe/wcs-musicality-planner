@@ -93,7 +93,7 @@ document.addEventListener('click', ev => {
     case 'choreo-del':
       if (!ui.delChoreoArm) { ui.delChoreoArm = true; render(); break; }
       ui.delChoreoArm = false; stopAllPlayback();
-      if (state.choreographies.length <= 1) { choreo.items = []; choreo.name = 'Choreography 1'; }
+      if (state.choreographies.length <= 1) { choreo.items = []; choreo.name = 'Choreography 1'; choreo.start = 1; }
       else { state.choreographies = state.choreographies.filter(x => x.id !== choreo.id); state.currentChoreo = state.choreographies[0].id; }
       ui.sel = null; ui.choreoRenaming = false; changed(); break;
     case 'sec-add': curSong().sections.push({ len: 32 }); changed(); break;

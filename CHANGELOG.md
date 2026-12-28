@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Holding down Space no longer starts and stops playback over and over.
 - An open rename field closes when you add, duplicate, delete or import a choreography or song. Before, it
   stayed open and renamed the other one.
+- Deleting the only choreography also resets its "Start at count".
 
 ## [2.10.0] - 2026-12-20
 

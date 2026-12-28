@@ -132,3 +132,12 @@ test('an open rename field does not move on to another choreography', async ({ p
     await expect(field).toHaveCount(0);
   }
 });
+
+test('deleting the only choreography leaves a fresh one', async ({ page }) => {
+  const s = makeState();
+  s.choreographies[0].start = 9;
+  await openApp(page, s);
+  await page.locator('[data-a=choreo-del]').click();
+  await page.locator('[data-a=choreo-del]').click();
+  expect((await savedState(page)).choreographies).toEqual([{ id: 'ch', name: 'Choreography 1', start: 1, items: [] }]);
+});
