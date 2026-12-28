@@ -149,3 +149,13 @@ test('on a phone, renaming a choreography shows the name field from any view', a
   await page.locator('[data-a=choreo-ren]').click();
   await expect(page.locator('#choreoRenameInp')).toBeFocused();
 });
+
+test('renaming a long imported pattern keeps its length and hit points', async ({ page }) => {
+  const s = makeState();
+  Object.assign(s.patterns[0], { len: 40, hits: [5, 37] });
+  await openApp(page, s);
+  await page.locator('[data-a=pat-edit]').first().click();
+  await page.locator('#pName').fill('Long one');
+  await page.locator('[data-a=e-save]').click();
+  expect((await savedState(page)).patterns[0]).toMatchObject({ name: 'Long one', len: 40, hits: [5, 37] });
+});

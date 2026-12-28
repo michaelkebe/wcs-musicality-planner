@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deleting the only choreography also resets its "Start at count".
 - On phones, renaming a choreography switches to the Timeline view, where the name field is. Before, nothing
   seemed to happen in the other views.
+- Editing an imported pattern longer than 32 counts no longer cuts it to 32 counts and drops its later hit points.
 
 ## [2.10.0] - 2026-12-20
 
