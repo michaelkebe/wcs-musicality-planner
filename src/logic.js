@@ -381,6 +381,17 @@ function videoCountAt(t, video) {
   return Math.floor((t - video.anchor) / video.beat);
 }
 
+// Full beats of the video before the song's first 1. The timeline shows them as counts -n … -1.
+// They are derived from the calibration, never saved, and no pattern can be placed on them.
+const LEAD_IN_MAX = 256; // imported calibrations can be absurd; only the last beats are shown then
+function leadInBeats(video) {
+  if (!video || !Number.isFinite(video.anchor) || !(video.beat > 0)) return 0;
+  // The tolerance keeps an anchor of exactly n beats from losing one to float rounding.
+  return Math.min(LEAD_IN_MAX, Math.max(0, Math.floor(video.anchor / video.beat + 1e-6)));
+}
+// Beat (1-8) of a lead-in count g < 0, counted back from the first 1: count -1 is an 8.
+function leadInBeat(g) { return ((g % 8) + 8) % 8 + 1; }
+
 // Validates an untrusted video object from imports/embedded data. A valid id alone
 // (link loaded, not calibrated yet) is kept; invalid calibration is dropped but the id stays.
 function cleanVideo(v) {
@@ -603,5 +614,5 @@ function importKind(d) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { autoSectionNames, buildMusic, computeTimeline, planChoreography, targetOf, beatFeel, clickKind, displayEnd, playRange, seekTarget, COUNT_IN_TAPS, COUNT_IN_TIMEOUT_MS, COUNT_IN_MIN_GAP_MS, countInBpm, countInTarget, parseVideoId, fitBeat, videoTimeAt, videoCountAt, cleanVideo, ISSUE_REPO, ISSUE_URL_MAX, issueLabel, issueTemplate, issueNewUrl, buildIssueReport, validState, normalize, readSaved, unreadableBackups, backupUnreadable, cleanSections, importKind, clampBpm, uid, PALETTE };
+  module.exports = { autoSectionNames, buildMusic, computeTimeline, planChoreography, targetOf, beatFeel, clickKind, displayEnd, playRange, seekTarget, COUNT_IN_TAPS, COUNT_IN_TIMEOUT_MS, COUNT_IN_MIN_GAP_MS, countInBpm, countInTarget, parseVideoId, fitBeat, videoTimeAt, videoCountAt, LEAD_IN_MAX, leadInBeats, leadInBeat, cleanVideo, ISSUE_REPO, ISSUE_URL_MAX, issueLabel, issueTemplate, issueNewUrl, buildIssueReport, validState, normalize, readSaved, unreadableBackups, backupUnreadable, cleanSections, importKind, clampBpm, uid, PALETTE };
 }

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The timeline of a calibrated video song shows the lead-in: the beats before the song's first 1. The playhead runs
+  through them, and a click on one jumps there. Song counts don't change.
+
 ## [2.11.0] - 2026-12-28
 
 ### Added

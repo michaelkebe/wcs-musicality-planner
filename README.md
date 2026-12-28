@@ -171,6 +171,9 @@ A song can optionally be backed by a YouTube video. Songs without a video are un
   (including any lead-in before the song's first 1) unless a pattern is selected, and **Loop** restarts from the
   video beginning too. Count-in, hit sound, accent 5s, volume and the BPM controls are hidden or disabled; the
   fitted tempo belongs to the video calibration.
+- The timeline shows the **lead-in**, the full beats before the song's first 1, above the first phrase. The playhead
+  runs through them and a click jumps to them. They are not song counts: count 1 stays the first 1, and patterns
+  can't be placed there.
 - **Calibration** in the Song tab: seek the video to the song's first 1 and press **This is the song's first 1**
   (key **1**). That anchors the grid and starts with a 100 BPM placeholder. Press Play and tap **Tap the beat**
   (key **T**) on every beat for a few beats: a least-squares fit locks the tempo while the first 1 stays anchored;

@@ -74,6 +74,8 @@ test-ui/           UI tests (Playwright): smoke, data, editing, video; fixtures.
 - `choreo.start` (1-based) moves the whole choreography on the timeline.
 - **Video-backed song**: `video: { id, anchor?, beat? }`. The video only supplies the clock: song count `g` is at
   `anchor + g * beat` seconds. Targets still come from the sections. `id` alone means linked but not calibrated.
+- **Lead-in**: the full beats of a video before the first 1, counts `g < 0`. Display only for now (no patterns, no
+  targets), derived from the calibration and never saved. So `yt.curG` is `null`, not `-1`, when nothing plays.
 
 ## Architecture rules
 

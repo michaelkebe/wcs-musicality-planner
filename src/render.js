@@ -289,7 +289,7 @@ function renderHelp() {
   <p><b>Jump while playing:</b> while the metronome runs, click any beat in the song and playback continues from that beat right away.</p>
   <p><b>Down / up beats:</b> odd beats (1, 3, 5, 7) are down beats, even beats (2, 4, 6, 8) are up beats. Up beats are shaded very lightly in the grid, and while playing you see "down" or "up" next to the count.</p>
   <p><b>Metronome</b> (bar at the bottom): <b>Space</b> starts and stops it. Every <b>1</b> has a higher pitch, and phrase changes are highest. The current count is highlighted in the grid. Playback always covers the whole song, and the tempo belongs to the song: switching song structures switches the BPM. If a pattern is selected, playback starts at that pattern. <b>Tap</b> sets the current song's tempo from your taps.</p>
-  <p><b>YouTube video:</b> in the <b>Song</b> tab you can link a YouTube video to a song. A video-backed song loads the YouTube player automatically when you open it and uses the video as the audio instead of the metronome (Count-in, click sounds and the BPM controls are hidden; Loop, Follow and Space play/stop still work). Play starts the video from its beginning, including any lead-in before the song's first 1, unless a pattern is selected (then it starts at that pattern); Loop also restarts from the video beginning. An uncalibrated video plays without a synced grid. Calibrate it in the Song tab: seek the video to the song's first 1 and press <b>This is the song's first 1</b> (<b>1</b>)—this starts with a 100 BPM placeholder grid; then press <b>Play</b> and <b>Tap the beat</b> (<b>T</b>) on every beat for a few beats to fit the exact tempo, and nudge <b>Beat</b> (±20 ms) or <b>Length</b> (±1 ms / ±0.1 ms) if the grid is early or late. Song sections still define the phrase changes and small 1s. The video link and calibration are saved with the song and exported in its JSON. Songs without a video stay offline; loading a video song needs an internet connection (the app contacts YouTube to load its player and the video).</p>
+  <p><b>YouTube video:</b> in the <b>Song</b> tab you can link a YouTube video to a song. A video-backed song loads the YouTube player automatically when you open it and uses the video as the audio instead of the metronome (Count-in, click sounds and the BPM controls are hidden; Loop, Follow and Space play/stop still work). Play starts the video from its beginning, including any lead-in before the song's first 1, unless a pattern is selected (then it starts at that pattern); Loop also restarts from the video beginning. The timeline shows the lead-in beats above the first phrase, counted back from the first 1; they are not song counts and can't hold patterns. An uncalibrated video plays without a synced grid. Calibrate it in the Song tab: seek the video to the song's first 1 and press <b>This is the song's first 1</b> (<b>1</b>)—this starts with a 100 BPM placeholder grid; then press <b>Play</b> and <b>Tap the beat</b> (<b>T</b>) on every beat for a few beats to fit the exact tempo, and nudge <b>Beat</b> (±20 ms) or <b>Length</b> (±1 ms / ±0.1 ms) if the grid is early or late. Song sections still define the phrase changes and small 1s. The video link and calibration are saved with the song and exported in its JSON. Songs without a video stay offline; loading a video song needs an internet connection (the app contacts YouTube to load its player and the video).</p>
   <p><b>Saving:</b> ${storage ? 'your work is saved automatically in this browser. A notice at the top tells you if saving fails.' : 'this browser does not allow local storage, so changes are lost on reload.'} The <b>Song</b> and <b>Choreography</b> menus at the top hold several named songs and choreographies. <b>Export all</b> writes one JSON file with everything; <b>Export library</b> saves all patterns, the ⤓ button on a pattern card, <b>Export song</b> and <b>Export choreography</b> save just that item. <b>Import</b> accepts any of these files, and a choreography file brings the patterns it uses.</p>
   <hr style="border:none;border-top:1px solid var(--line);margin:14px 0">
   <p><b>Report a bug or request a feature:</b> opens a pre-filled issue on GitHub in a new tab (you need a GitHub account to submit it). You can choose whether to include environment details, your current song/choreography names and settings, or a full data backup.</p>
@@ -361,6 +361,24 @@ function renderVideoPanel() {
   </div>`;
 }
 
+// The beats of a calibrated video before the song's first 1. Display only: they carry no patterns or targets.
+function renderLeadIn(video) {
+  const n = videoCalibrated(video) ? leadInBeats(video) : 0;
+  if (!n) return '';
+  let html = `<div class="sec-h lead">Lead-in <span class="muted">${n} beat${n === 1 ? '' : 's'} before the first 1</span></div>`;
+  for (let row = -Math.ceil(n / 8) * 8; row < 0; row += 8) {
+    const from = leadInBeat(Math.max(row, -n));
+    html += `<div class="row"><div class="rlab"><b>Lead-in</b><span>${from === 8 ? '8' : from + '–8'}</span></div>`;
+    for (let g = row; g < row + 8; g++) {
+      if (g < -n) { html += '<div></div>'; continue; }
+      const beat = leadInBeat(g), feel = beatFeel({ beat });
+      html += `<div class="cell lead ${feel}" title="Lead-in · beat ${beat} (${feel})" data-g="${g}" data-feel="${feel}"><span class="mb">${beat}</span></div>`;
+    }
+    html += '</div>';
+  }
+  return html;
+}
+
 function renderGrid(tl, music) {
   const cellMap = [];
   tl.placements.forEach(pl => pl.counts.forEach(x => { cellMap[x.g] = { pl, c: x.c }; }));
@@ -383,6 +401,7 @@ function renderGrid(tl, music) {
     <span class="lg-rib"><span class="rsample">${ribbon('small1')}</span>Hit on small 1</span>
     ${sf ? `<span class="lg-rib"><span class="rsample">${ribbon('five')}</span>Hit on 5</span>` : ''}
   </div>`;
+  html += renderLeadIn(curSong().video);
   music.sections.forEach(sec => {
     if (sec.start >= end) return;
     html += `<div class="sec-h ${sec.virtual ? 'virtual' : ''}">${esc(sec.name)} <span class="muted">counts ${sec.start + 1}–${sec.start + sec.len}${sec.virtual ? ' · beyond song' : ''}</span></div>`;

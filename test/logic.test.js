@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildMusic, computeTimeline, planChoreography, targetOf, autoSectionNames } = require('../src/logic.js');
-const { parseVideoId, fitBeat, videoTimeAt, videoCountAt, cleanVideo } = require('../src/logic.js');
+const { parseVideoId, fitBeat, videoTimeAt, videoCountAt, LEAD_IN_MAX, leadInBeats, leadInBeat, cleanVideo } = require('../src/logic.js');
 const { ISSUE_REPO, ISSUE_URL_MAX, issueLabel, issueTemplate, issueNewUrl, buildIssueReport } = require('../src/logic.js');
 
 const PM = {
@@ -588,4 +588,18 @@ test('backupUnreadable throws when the store is full, so the caller can stop sav
   const store = fakeStore({ k: 'bad' }, 1);
   assert.throws(() => backupUnreadable(store, 'k', 'bad', 1));
   assert.equal(store.getItem('k'), 'bad');
+});
+
+test('leadInBeats counts the full beats before the first 1', () => {
+  assert.equal(leadInBeats({ anchor: 5.2, beat: 0.5 }), 10);
+  assert.equal(leadInBeats({ anchor: 0.3, beat: 0.1 }), 3, 'not 2 because of float rounding');
+  assert.equal(leadInBeats({ anchor: 0.4, beat: 0.5 }), 0);
+  assert.equal(leadInBeats({ anchor: 0, beat: 0.5 }), 0);
+  assert.equal(leadInBeats({ anchor: 1e9, beat: 0.1 }), LEAD_IN_MAX, 'an absurd import cannot freeze the page');
+  assert.equal(leadInBeats({ id: 'x' }), 0, 'not calibrated');
+  assert.equal(leadInBeats(undefined), 0);
+});
+
+test('leadInBeat counts back from the first 1', () => {
+  assert.deepEqual([-1, -2, -7, -8, -9, -16].map(leadInBeat), [8, 7, 2, 1, 8, 1]);
 });

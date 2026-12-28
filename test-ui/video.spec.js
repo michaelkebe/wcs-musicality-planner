@@ -22,7 +22,7 @@ test('the playhead follows the video through the lead-in and the counts', async 
   await page.locator('[data-a=m-play]').click();
   await run(page, 1000);
   await expect(page.locator('#mPos')).toContainText('Lead-in');
-  await expect(now(page)).toHaveCount(0);
+  await expect(now(page)).toHaveAttribute('data-g', /^-[23]$/);
   await run(page, 1250); // 2.25 s: middle of count 1
   await expectCount(page, 0);
   await run(page, 2000); // 4.25 s
@@ -216,3 +216,34 @@ for (const [what, video] of [['ends before the song structure', VIDEO], ['is not
     await expect(play).toContainText('Play');
   });
 }
+
+test('the timeline shows the lead-in, counted back from the first 1', async ({ page }) => {
+  await openVideo(page, [song({ ...VIDEO, anchor: 5.2 })]); // 10 full beats and 0.2 s
+  const lead = page.locator('.cell.lead');
+  await expect(lead).toHaveText(['7', '8', '1', '2', '3', '4', '5', '6', '7', '8']);
+  await page.locator('[data-a=m-play]').click();
+  await run(page, 100); // before the first full beat
+  await expect(page.locator('#mPos')).toContainText('Lead-in');
+  await expect(now(page)).toHaveCount(0);
+  await run(page, 4850); // 4.95 s
+  await expectCount(page, -1);
+  await expect(page.locator('#mPos')).toContainText('Lead-in · 8 up');
+  await run(page, 500);
+  await expectCount(page, 0);
+  await page.locator('.cell[data-g="-6"]').click(); // jump back into the lead-in
+  await run(page, 300);
+  await expectCount(page, -6);
+  await press(page, 'Space');
+  await run(page, 100);
+  await expect(now(page)).toHaveCount(0);
+  await page.locator('.cell[data-g="-1"]').click();
+  await run(page, 1000);
+  expect(await player(page, 'getCurrentTime()')).toBeCloseTo(4.7, 1);
+  expect(await player(page, 'state')).toBe(2);
+});
+
+test('no lead-in without a calibration', async ({ page }) => {
+  await openVideo(page, [song({ id: 'fakeVideo01' })]);
+  await expect(page.locator('.cell[data-g="0"]')).toBeVisible();
+  await expect(page.locator('.cell.lead')).toHaveCount(0);
+});

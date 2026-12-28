@@ -179,7 +179,7 @@ function stopAllPlayback() {
     if (yt.playing || yt.wantPlaying) { try { yt.player.pauseVideo(); } catch (e) {} }
     yt.wantPlaying = false;
   }
-  yt.playing = false; yt.buffering = false; yt.curG = -1; yt.lastG = null;
+  yt.playing = false; yt.buffering = false; yt.curG = null; yt.lastG = null;
   setPlayingClass(false);
 }
 /* ---------- TAPPED COUNT-IN ----------
@@ -301,11 +301,18 @@ function applyNow(scroll) {
   document.querySelectorAll('.cell.now').forEach(el => el.classList.remove('now'));
   document.querySelectorAll('.chip.playing').forEach(el => el.classList.remove('playing'));
   const pos = document.getElementById('mPos');
-  if (!playbackActive() || playbackG() < 0) {
+  const video = hasVideo(curSong()) && videoCalibrated(curSong().video) ? curSong().video : null;
+  if (video && playbackActive() && playbackG() !== null && playbackG() < 0) {
+    const g = playbackG(), beat = leadInBeat(g), feel = beatFeel({ beat });
+    const cell = document.querySelector(`.cell[data-g="${g}"]`); // none before the first full beat
+    if (cell) cell.classList.add('now');
+    if (pos) pos.innerHTML = `<b>Lead-in</b>${cell ? ` · <b class="mbeat">${beat}</b> <span class="feel ${feel}">${feel}</span>` : ''} · first 1 at ${fmtVideoTime(video.anchor)}`;
+    if (scroll && cell && state.settings.follow) scrollCellIntoView(cell);
+    return;
+  }
+  if (!playbackActive() || playbackG() === null || playbackG() < 0) {
     if (pos) {
-      if (!playbackActive()) pos.innerHTML = '';
-      else if (hasVideo(curSong()) && videoCalibrated(curSong().video)) pos.innerHTML = `<b>Lead-in</b> · first 1 at ${fmtVideoTime(curSong().video.anchor)}`;
-      else pos.innerHTML = 'Starting…';
+      pos.innerHTML = playbackActive() ? 'Starting…' : '';
     }
     return;
   }

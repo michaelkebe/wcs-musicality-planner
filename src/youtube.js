@@ -17,7 +17,8 @@ const yt = {
   songId: null, videoId: null, status: '', statusErr: false,
   duration: Infinity, lastTime: -1, lastWall: 0,
   raf: null, taps: [], tapFit: null,
-  curG: -1, lastG: null, uncalNotified: false,
+  // curG: the count that is playing (negative in the lead-in), or null
+  curG: null, lastG: null, uncalNotified: false,
   suppressPlayUntil: 0, skipGUntil: 0, loopAt: 0
 };
 
@@ -99,7 +100,7 @@ function ytSeek(t, play) {
     try { yt.player.seekTo(t, true); } catch (e) {}
     if (yt.playing) {
       try { yt.player.pauseVideo(); } catch (e) {}
-      yt.playing = false; yt.curG = -1; setPlayingClass(false);
+      yt.playing = false; yt.curG = null; setPlayingClass(false);
     }
   }
 }
@@ -134,7 +135,7 @@ function ytTogglePlayback() {
       ytSeek(0, true);
     }
   } else {
-    yt.curG = -1; yt.lastG = null;
+    yt.curG = null; yt.lastG = null;
     ytSeek(0, true);
   }
 }
@@ -145,7 +146,7 @@ function ytSeekG(g) {
   if (!videoCalibrated(v) || !yt.ready) return false;
   const { choreo, tl, music, songLen } = metroCalc();
   const r = playRange('song', music, tl, choreo, songLen, null);
-  const target = seekTarget(r, g);
+  const target = g < 0 && g >= -leadInBeats(v) ? g : seekTarget(r, g);
   if (target == null) { toast('That beat is outside the song.'); return false; }
   const playing = yt.playing;
   ytSeek(Math.max(0, videoTimeAt(v, target)), playing);
@@ -156,7 +157,7 @@ function ytSeekG(g) {
 function ytPauseAtEnd() {
   yt.wantPlaying = false;
   try { if (yt.player) yt.player.pauseVideo(); } catch (e) {}
-  yt.playing = false; yt.curG = -1; yt.lastG = null;
+  yt.playing = false; yt.curG = null; yt.lastG = null;
   setPlayingClass(false);
   render();
 }
@@ -233,13 +234,13 @@ function handleYtState(data) {
     render();
   } else if (data === 0 && yt.playing && state.settings.loop) {
     // The video ended before the timeline did (or it isn't calibrated, so there is no timeline end).
-    const v = curSong().video, g0 = videoCalibrated(v) ? videoCountAt(0, v) : -1;
+    const v = curSong().video, g0 = videoCalibrated(v) ? videoCountAt(0, v) : null;
     yt.loopAt = performance.now();
     ytSeek(0, true);
     yt.curG = g0; yt.lastG = g0; applyNow(false);
   } else if (data === 2 || data === 0 || data === 5 || data === -1) {
     if (data === 2 || data === 0) yt.wantPlaying = false;
-    yt.playing = false; yt.buffering = false; yt.curG = -1; yt.lastG = null;
+    yt.playing = false; yt.buffering = false; yt.curG = null; yt.lastG = null;
     setPlayingClass(false);
     render();
   } else if (data === 3) {
@@ -306,7 +307,7 @@ function teardownVideoPlayer() {
   yt.songId = null; yt.videoId = null;
   yt.status = ''; yt.statusErr = false;
   yt.duration = Infinity; yt.lastTime = -1; yt.lastWall = 0;
-  yt.curG = -1; yt.lastG = null; yt.uncalNotified = false;
+  yt.curG = null; yt.lastG = null; yt.uncalNotified = false;
   yt.suppressPlayUntil = 0; yt.skipGUntil = 0; yt.loopAt = 0;
   yt.taps = []; yt.tapFit = null;
   if (yt.raf) { cancelAnimationFrame(yt.raf); yt.raf = null; }
