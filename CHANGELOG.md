@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Setting a video's first 1 again keeps the beat length you fine-tuned with the **Length** buttons.
 - **Loop** also restarts a video that ends before the song structure does, or that is not calibrated yet.
 - The export dialog no longer says "Copied" when the browser refused to copy.
+- With **Loop** off, playback stops instead of starting over when you shorten the song to before the playhead.
 
 ## [2.10.0] - 2026-12-20
 

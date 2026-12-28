@@ -227,3 +227,12 @@ test('typed text survives an update of the page', async ({ page }) => {
   s = await savedState(page);
   expect([s.songs[0].bpm, s.choreographies[0].name]).toEqual([220, 'New name']);
 });
+
+test('with Loop off, making the song shorter than the playhead stops playback', async ({ page }) => {
+  await openApp(page, makeState([{ ...plain('a'), sections: [{ len: 32 }, { len: 32 }] }], { loop: false }));
+  await sidebarTab(page, 'song');
+  await page.locator('[data-a=m-play]').click();
+  await page.locator('.cell[data-g="50"]').click();
+  await page.locator('[data-a=sec-del]').last().click();
+  await expect(page.locator('[data-a=m-play]')).toContainText('Play', { timeout: 3000 });
+});

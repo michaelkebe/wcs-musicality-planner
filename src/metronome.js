@@ -76,7 +76,9 @@ function metroSchedule() {
   // Re-read the range so edits during playback (patterns, song, tempo) take effect.
   const live = playRange('song', music, tl, choreo, songLen, null);
   metro.range.start = live.start; metro.range.end = live.end;
-  if (metro.g >= live.end) metro.g = live.start; // counts before start are allowed (lead-in after a seek)
+  if (metro.g >= live.end && metro.endAt == null) { // the song got shorter
+    if (state.settings.loop) metro.g = live.start; else metro.endAt = metro.nextTime;
+  } // counts before start are allowed (lead-in after a seek)
   while (metro.endAt == null && metro.nextTime < ctx.currentTime + LOOKAHEAD) {
     const g = metro.g; const entry = music.counts[g];
     playClick(clickKind(entry, state.settings.accentFives), metro.nextTime);
