@@ -25,6 +25,7 @@ document.addEventListener('click', ev => {
   if (a !== 'choreo-fill' && ui.fillArm) { ui.fillArm = false; render(); }
   if (a !== 'choreo-clear' && ui.choreoClearArm) { ui.choreoClearArm = false; render(); }
   if (a !== 'yt-remove' && ui.videoRemoveArm) { ui.videoRemoveArm = false; }
+  if (a !== 'unreadable-discard' && ui.discardArm) { ui.discardArm = false; updateNotices(); }
   switch (a) {
     case 'tab': {
       const was = ui.tab; ui.tab = el.dataset.v;
@@ -146,6 +147,13 @@ document.addEventListener('click', ev => {
     case 'm-bpm-step': setBpm(curSong().bpm + (+el.dataset.v)); break;
     case 'menu': ui.menu = !ui.menu; render(); break;
     case 'import': ui.menu = false; render(); openImport(); break;
+    case 'unreadable-download': {
+      const ok = downloadFile('wcs-musicality-unreadable.txt', unreadableData() || '', 'text/plain');
+      toast(ok ? 'Downloaded wcs-musicality-unreadable.txt' : 'Download blocked');
+      break; }
+    case 'unreadable-discard':
+      if (!ui.discardArm) { ui.discardArm = true; updateNotices(); break; }
+      ui.discardArm = false; discardUnreadable(); updateNotices(); break;
     case 'export': ui.menu = false; render(); openExport(); break;
     case 'report-bug': ui.menu = false; render(); openReport('bug'); break;
     case 'report-feature': openReport('feature'); break;
@@ -352,6 +360,6 @@ if (narrowMq) {
   if (narrowMq.addEventListener) narrowMq.addEventListener('change', onNarrowChange);
   else if (narrowMq.addListener) narrowMq.addListener(onNarrowChange);
 }
-window.addEventListener('beforeunload', e => { if (ui.dirty && !storage) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (ui.dirty && (!storage || saving.failed)) { e.preventDefault(); e.returnValue = ''; } });
 
 render();

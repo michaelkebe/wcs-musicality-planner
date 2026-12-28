@@ -34,7 +34,7 @@ src/logic.js       PURE timing logic, shared by the browser and Node tests (no D
 src/defaults.js    Curated default patterns, songs, choreographies; defaultState()
 src/state.js       Shared constants/helpers, persistence, global `state` and `ui`, accessors, changed()
 src/theme.js       Light / dark / system theme
-src/render.js      render() and all render* functions except modals (incl. renderTransport)
+src/render.js      render() and all render* functions except modals (incl. renderTransport), save notices
 src/metronome.js   Metronome, count-in, tap tempo, playhead (applyNow)
 src/youtube.js     YouTube player, video clock, calibration actions
 src/dialogs.js     Modals: pattern editor, export, bug report, import; toast, download, clipboard
@@ -122,6 +122,9 @@ validState(d)                   -> true if d looks like a planner file (v1, v2 o
 normalize(d)                    -> migrated, validated v4 state (pure; used by load, import and tests)
 cleanSections(arr)              -> [{ len, name? }] (drops legacy section `type`)
 importKind(d)                   -> 'pattern' | 'patterns' | 'song' | 'choreography' | 'all' | null
+readSaved(raw)                  -> normalized state, or null if the saved text can't be read
+unreadableBackups(store, key)   -> sorted keys of kept unreadable saves (`<key>:unreadable:<time>`)
+backupUnreadable(store, key, raw, now) -> key of the copy (reuses an identical one; throws if storage is full)
 clampBpm(v)                     -> 40–220 integer (default 100)
 uid(), PALETTE                  -> random id token, default pattern colors
 ```
@@ -360,8 +363,13 @@ Besides the everything file (`wcs-musicality.json`), each item can be saved on i
 
 1. JSON inside `<script id="embedded-data">` (legacy offline copies from the removed "Save app + data"
    button still load their data; new builds embed `null`),
-2. localStorage key `STORAGE_KEY` (if storage is available, probed safely),
+2. localStorage key `STORAGE_KEY` (if storage is readable; the probe must not write, since a full storage still has data),
 3. `defaultState()`: `DEFAULT_PATTERNS`, the curated `DEFAULT_SONGS` and `DEFAULT_CHOREOGRAPHIES`.
+
+**Never lose saved data silently**: if the `STORAGE_KEY` entry can't be read, `loadInitial` copies it to its own
+backup key before anything overwrites it. If the copy fails (storage full), `saving.unreadable` stays set and
+`persist()` refuses to overwrite the original. `saving.failed` marks a failed save. Both show a notice in the
+header (`renderNotices()` / `updateNotices()`).
 
 `DEFAULT_PATTERNS`, `DEFAULT_SONGS` and `DEFAULT_CHOREOGRAPHIES` (`defaults.js`) are curated by the
 maintainer: names, lengths, hit points/sections, tempos and **fixed IDs**. Don't change them on your own, since

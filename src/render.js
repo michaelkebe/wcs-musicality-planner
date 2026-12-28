@@ -31,6 +31,25 @@ function updateViewportMetrics() {
   if (bar) root.style.setProperty('--transport-h', bar.getBoundingClientRect().height + 'px');
   positionYtHost();
 }
+// Problems with saving. They sit inside the header so its measured height (--header-h) covers them.
+function renderNotices() {
+  const out = [];
+  if (unreadableData() !== null) {
+    out.push(`<div class="notice" role="alert"><span><b>Your saved data could not be read.</b> The app started with the defaults. Download the old data to keep it before you discard it.</span>
+      <button data-a="unreadable-download">Download old data</button>
+      <button data-a="unreadable-discard" ${ui.discardArm ? 'class="armed"' : ''}>${ui.discardArm ? 'Click again to discard' : 'Discard'}</button></div>`);
+  }
+  if (saving.failed || (!storage && ui.dirty)) {
+    out.push(`<div class="notice" role="alert"><span><b>Your changes are not being saved.</b> ${storage ? 'The browser storage may be full.' : 'This browser does not allow local storage.'} Export everything to keep your work.</span>
+      <button data-a="export">Export all</button></div>`);
+  }
+  return out.join('');
+}
+function updateNotices() {
+  const el = document.getElementById('notices'); if (!el) return;
+  el.innerHTML = renderNotices();
+  updateViewportMetrics();
+}
 let renderedTab = null;
 function render() {
   const choreo = curChoreo(); const pm = patMap();
@@ -77,6 +96,7 @@ function render() {
         <button role="menuitem" data-a="report-bug" title="Report a bug on GitHub">🐞 Report a bug</button>
       </div>` : ''}
     </span>
+    <div id="notices">${renderNotices()}</div>
   </header>
   <nav class="mnav" aria-label="View">
     <button data-a="tab" data-v="timeline" class="${ui.tab === 'timeline' ? 'on' : ''}">Timeline</button>
@@ -249,7 +269,7 @@ function renderHelp() {
   <p><b>Down / up beats:</b> odd beats (1, 3, 5, 7) are down beats, even beats (2, 4, 6, 8) are up beats. Up beats are shaded very lightly in the grid, and while playing you see "down" or "up" next to the count.</p>
   <p><b>Metronome</b> (bar at the bottom): <b>Space</b> starts and stops it. Every <b>1</b> has a higher pitch, and phrase changes are highest. The current count is highlighted in the grid. Playback always covers the whole song, and the tempo belongs to the song: switching song structures switches the BPM. If a pattern is selected, playback starts at that pattern. <b>Tap</b> sets the current song's tempo from your taps.</p>
   <p><b>YouTube video:</b> in the <b>Song</b> tab you can link a YouTube video to a song. A video-backed song loads the YouTube player automatically when you open it and uses the video as the audio instead of the metronome (Count-in, click sounds and the BPM controls are hidden; Loop, Follow and Space play/stop still work). Play starts the video from its beginning, including any lead-in before the song's first 1, unless a pattern is selected (then it starts at that pattern); Loop also restarts from the video beginning. An uncalibrated video plays without a synced grid. Calibrate it in the Song tab: seek the video to the song's first 1 and press <b>This is the song's first 1</b> (<b>1</b>)—this starts with a 100 BPM placeholder grid; then press <b>Play</b> and <b>Tap the beat</b> (<b>T</b>) on every beat for a few beats to fit the exact tempo, and nudge <b>Beat</b> (±20 ms) or <b>Length</b> (±1 ms / ±0.1 ms) if the grid is early or late. Song sections still define the phrase changes and small 1s. The video link and calibration are saved with the song and exported in its JSON. Songs without a video stay offline; loading a video song needs an internet connection (the app contacts YouTube to load its player and the video).</p>
-  <p><b>Saving:</b> ${storage ? 'your work is saved automatically in this browser.' : 'this browser does not allow local storage, so changes are lost on reload.'} The <b>Song</b> and <b>Choreography</b> menus at the top hold several named songs and choreographies. <b>Export all</b> writes one JSON file with everything; <b>Export library</b> saves all patterns, the ⤓ button on a pattern card, <b>Export song</b> and <b>Export choreography</b> save just that item. <b>Import</b> accepts any of these files, and a choreography file brings the patterns it uses.</p>
+  <p><b>Saving:</b> ${storage ? 'your work is saved automatically in this browser. A notice at the top tells you if saving fails.' : 'this browser does not allow local storage, so changes are lost on reload.'} The <b>Song</b> and <b>Choreography</b> menus at the top hold several named songs and choreographies. <b>Export all</b> writes one JSON file with everything; <b>Export library</b> saves all patterns, the ⤓ button on a pattern card, <b>Export song</b> and <b>Export choreography</b> save just that item. <b>Import</b> accepts any of these files, and a choreography file brings the patterns it uses.</p>
   <hr style="border:none;border-top:1px solid var(--line);margin:14px 0">
   <p><b>Report a bug or request a feature:</b> opens a pre-filled issue on GitHub in a new tab (you need a GitHub account to submit it). You can choose whether to include environment details, your current song/choreography names and settings, or a full data backup.</p>
   <div style="display:flex;gap:6px;flex-wrap:wrap">

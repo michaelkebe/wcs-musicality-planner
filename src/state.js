@@ -21,12 +21,28 @@ const isNarrow = () => !!(window.matchMedia && window.matchMedia(NARROW_MQ).matc
    Older offline copies made with the former "Save app + data" button carry their own
    embedded data, which still wins so those files keep their content. */
 const storage = (() => {
-  try { const k = '__wcs_probe__'; window.localStorage.setItem(k, '1'); window.localStorage.removeItem(k); return window.localStorage; }
+  // Only test reading. A write test also fails when storage is full, and treating that as
+  // "no storage" would hide the user's saved work behind the defaults.
+  try { window.localStorage.getItem(STORAGE_KEY); return window.localStorage; }
   catch (e) { return null; }
 })();
+// failed: the last save didn't go through. unreadable: saved data that couldn't be read and has
+// no backup copy yet; while it is set, persist() must not overwrite the original.
+const saving = { failed: false, unreadable: null };
+function backupPending() {
+  if (saving.unreadable === null) return;
+  backupUnreadable(storage, STORAGE_KEY, saving.unreadable, Date.now());
+  saving.unreadable = null;
+}
 function persist() {
   if (!storage) return;
-  try { storage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  const was = saving.failed;
+  try {
+    backupPending();
+    storage.setItem(STORAGE_KEY, JSON.stringify(state));
+    saving.failed = false;
+  } catch (e) { saving.failed = true; }
+  if (saving.failed !== was) updateNotices(); // some callers persist without a render()
 }
 function loadInitial() {
   try {
@@ -34,15 +50,30 @@ function loadInitial() {
     if (raw && raw !== 'null') { const d = JSON.parse(raw); if (validState(d)) return normalize(d); }
   } catch (e) {}
   if (storage) {
-    try {
-      const raw = storage.getItem(STORAGE_KEY);
-      if (raw) { const d = JSON.parse(raw); if (validState(d)) return normalize(d); }
-    } catch (e) {}
+    const raw = storage.getItem(STORAGE_KEY);
+    if (raw) {
+      const d = readSaved(raw);
+      if (d) return d;
+      saving.unreadable = raw;
+      try { backupPending(); } catch (e) {} // storage full: persist() tries again
+    }
   }
   return defaultState();
 }
+// Text of the oldest unreadable save that the user hasn't discarded yet, or null.
+function unreadableData() {
+  if (!storage) return null;
+  const keys = unreadableBackups(storage, STORAGE_KEY);
+  return keys.length ? storage.getItem(keys[0]) : saving.unreadable;
+}
+function discardUnreadable() {
+  const keys = unreadableBackups(storage, STORAGE_KEY);
+  if (keys.length) storage.removeItem(keys[0]);
+  else saving.unreadable = null;
+  persist(); // replaces the unreadable original, or the notice would be back after a reload
+}
 let state = loadInitial();
-let ui = { tab: isNarrow() ? 'timeline' : 'patterns', opts: false, menu: false, sel: null, dragUid: null, dirty: false, delChoreoArm: false, delSongArm: false, resetArm: false, choreoClearArm: false, fillArm: false, report: null, videoDraft: null, videoErr: '', videoRemoveArm: false };
+let ui = { tab: isNarrow() ? 'timeline' : 'patterns', opts: false, menu: false, sel: null, dragUid: null, dirty: false, delChoreoArm: false, delSongArm: false, resetArm: false, choreoClearArm: false, fillArm: false, report: null, videoDraft: null, videoErr: '', videoRemoveArm: false, discardArm: false };
 const patMap = () => Object.fromEntries(state.patterns.map(p => [p.id, p]));
 const curChoreo = () => state.choreographies.find(c => c.id === state.currentChoreo);
 const curSong = () => state.songs.find(s => s.id === state.currentSong) || state.songs[0];

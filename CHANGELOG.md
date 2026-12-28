@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A notice at the top of the app when changes can't be saved (for example because the browser storage
+  is full), with a shortcut to **Export all**.
+
+### Fixed
+
+- Saved data that can't be read is no longer overwritten by the defaults. The app keeps a copy and offers
+  to download or discard it.
+- With a full browser storage, the app no longer starts with the defaults instead of your saved work.
+
 ## [2.10.0] - 2026-12-20
 
 ### Changed

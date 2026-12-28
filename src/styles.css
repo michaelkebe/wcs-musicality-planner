@@ -82,6 +82,11 @@ header h1 span{color:#ffd166}
 header h1 small a{color:inherit;text-decoration:none;border-bottom:1px dotted currentColor}
 header h1 small a:hover{color:#ffd166}
 header .grow{flex:1}
+#notices{flex:1 0 100%;order:9;display:flex;flex-direction:column;gap:6px}
+#notices:empty{display:none}
+.notice{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:7px 10px;background:#5c1f2b;border:1px solid #b23a50;border-radius:8px;font-size:13px}
+.notice span{flex:1 1 260px}
+header .notice button.armed{background:#8a2335;border-color:#ffb3bd}
 header .menuwrap{position:relative;display:inline-flex}
 header .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;display:flex;flex-direction:column;gap:4px;min-width:190px;padding:6px;background:#252c3d;border:1px solid #3b455c;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 header .menu button{text-align:left;white-space:nowrap;padding:7px 10px}

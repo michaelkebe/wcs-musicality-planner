@@ -562,6 +562,27 @@ function normalize(d) {
   return d;
 }
 
+/* ---------- SAVED STATE RECOVERY ----------
+   Saved data the app can't read is copied to its own `<key>:unreadable:<time>` entry before the
+   next save replaces it. `store` is localStorage (tests pass a fake). */
+function readSaved(raw) {
+  try { const d = JSON.parse(raw); return validState(d) ? normalize(d) : null; } catch (e) { return null; }
+}
+function unreadableBackups(store, key) {
+  const prefix = key + ':unreadable:', keys = [];
+  for (let i = 0; i < store.length; i++) { const k = store.key(i); if (k && k.startsWith(prefix)) keys.push(k); }
+  return keys.sort();
+}
+// Throws when the store is full; the caller must then leave the original entry alone.
+function backupUnreadable(store, key, raw, now) {
+  const same = unreadableBackups(store, key).find(k => store.getItem(k) === raw);
+  if (same) return same;
+  let t = now;
+  while (store.getItem(`${key}:unreadable:${t}`) !== null) t++;
+  store.setItem(`${key}:unreadable:${t}`, raw);
+  return `${key}:unreadable:${t}`;
+}
+
 function clampBpm(v) { return Math.max(40, Math.min(220, Math.round(+v || 100))); }
 
 function importKind(d) {
@@ -574,5 +595,5 @@ function importKind(d) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { autoSectionNames, buildMusic, computeTimeline, planChoreography, targetOf, beatFeel, clickKind, displayEnd, playRange, seekTarget, COUNT_IN_TAPS, COUNT_IN_TIMEOUT_MS, COUNT_IN_MIN_GAP_MS, countInBpm, countInTarget, parseVideoId, fitBeat, videoTimeAt, videoCountAt, cleanVideo, ISSUE_REPO, ISSUE_URL_MAX, issueLabel, issueTemplate, issueNewUrl, buildIssueReport, validState, normalize, cleanSections, importKind, clampBpm, uid, PALETTE };
+  module.exports = { autoSectionNames, buildMusic, computeTimeline, planChoreography, targetOf, beatFeel, clickKind, displayEnd, playRange, seekTarget, COUNT_IN_TAPS, COUNT_IN_TIMEOUT_MS, COUNT_IN_MIN_GAP_MS, countInBpm, countInTarget, parseVideoId, fitBeat, videoTimeAt, videoCountAt, cleanVideo, ISSUE_REPO, ISSUE_URL_MAX, issueLabel, issueTemplate, issueNewUrl, buildIssueReport, validState, normalize, readSaved, unreadableBackups, backupUnreadable, cleanSections, importKind, clampBpm, uid, PALETTE };
 }

@@ -548,3 +548,38 @@ test('clampBpm limits tempo to 40–220 and defaults missing values to 100', () 
   assert.equal(clampBpm(undefined), 100);
   assert.equal(clampBpm('97.6'), 98);
 });
+
+const { readSaved, unreadableBackups, backupUnreadable } = require('../src/logic.js');
+const fakeStore = (init = {}, quota = Infinity) => {
+  const m = new Map(Object.entries(init));
+  return {
+    get length() { return m.size; },
+    key: i => [...m.keys()][i] ?? null,
+    getItem: k => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => { if (m.size >= quota) throw new Error('QuotaExceededError'); m.set(k, v); }
+  };
+};
+
+test('readSaved returns a normalized state, or null for data the app cannot read', () => {
+  const ok = readSaved(JSON.stringify({ patterns: [], choreographies: [], songs: [] }));
+  assert.equal(ok.version, 4);
+  assert.equal(readSaved('{"patterns": [tru'), null, 'truncated JSON');
+  assert.equal(readSaved('{"hello":"world"}'), null, 'not a planner state');
+});
+
+test('backupUnreadable keeps every distinct unreadable save and leaves the original alone', () => {
+  const store = fakeStore({ k: 'bad', 'other:unreadable:1': 'x' });
+  const first = backupUnreadable(store, 'k', 'bad', 100);
+  assert.equal(store.getItem(first), 'bad');
+  assert.equal(store.getItem('k'), 'bad');
+  assert.equal(backupUnreadable(store, 'k', 'bad', 200), first, 'a reload does not add a second copy');
+  const second = backupUnreadable(store, 'k', 'worse', 100);
+  assert.notEqual(second, first, 'a clashing timestamp does not overwrite');
+  assert.deepEqual(unreadableBackups(store, 'k'), [first, second]);
+});
+
+test('backupUnreadable throws when the store is full, so the caller can stop saving', () => {
+  const store = fakeStore({ k: 'bad' }, 1);
+  assert.throws(() => backupUnreadable(store, 'k', 'bad', 1));
+  assert.equal(store.getItem('k'), 'bad');
+});

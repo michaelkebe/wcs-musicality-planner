@@ -175,6 +175,8 @@ A song can optionally be backed by a YouTube video. Songs without a video are un
 ## Data & saving
 
 - On the deployed site, everything is **saved automatically** in your browser (localStorage).
+  If saving fails, a notice at the top says so; use **Export all** to keep your work. If saved data can't be read,
+  the app starts with the defaults and lets you download the old data.
 - The top bar keeps a **Song** menu and a **Choreography** menu: create, duplicate, rename and delete each one
   next to its picker. All songs and choreographies live side by side.
 - **Export all / Import** in the top bar: one JSON file to back up, move between devices or share everything.
