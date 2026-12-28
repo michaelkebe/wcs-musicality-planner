@@ -141,3 +141,11 @@ test('deleting the only choreography leaves a fresh one', async ({ page }) => {
   await page.locator('[data-a=choreo-del]').click();
   expect((await savedState(page)).choreographies).toEqual([{ id: 'ch', name: 'Choreography 1', start: 1, items: [] }]);
 });
+
+test('on a phone, renaming a choreography shows the name field from any view', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openApp(page, makeState());
+  await sidebarTab(page, 'patterns');
+  await page.locator('[data-a=choreo-ren]').click();
+  await expect(page.locator('#choreoRenameInp')).toBeFocused();
+});
