@@ -480,8 +480,9 @@ test('duplicate ids get fresh ones instead of colliding', () => {
   const d = normalize({
     patterns: [{ id: 'same', name: 'A', len: 6 }, { id: 'same', name: 'B', len: 8 }],
     songs: [{ id: 'song1', sections: [{ len: 32 }] }, { id: 'song1', sections: [{ len: 16 }] }],
-    choreographies: []
+    choreographies: [{ id: 'c', items: [{ uid: 'u', pid: 'same' }] }]
   });
+  assert.equal(d.choreographies[0].items[0].pid, 'same', 'items stay with the first occurrence');
   assert.notEqual(d.patterns[0].id, d.patterns[1].id);
   assert.notEqual(d.songs[0].id, d.songs[1].id);
   assert.equal(d.patterns[0].id, 'same', 'first occurrence keeps its id');

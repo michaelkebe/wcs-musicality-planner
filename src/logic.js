@@ -503,7 +503,8 @@ function normalize(d) {
   d.patterns = d.patterns.filter(p => p && typeof p === 'object' && !Array.isArray(p)).map((p, i) => {
     const old = p.id == null ? '' : String(p.id);
     const id = safeId(p.id, usedPids);
-    if (old && old !== id && !pidFix.has(old)) pidFix.set(old, id);
+    // A duplicate gets a new id too, but items keep pointing at the pattern that kept the old one.
+    if (old && !usedPids.has(old) && !pidFix.has(old)) pidFix.set(old, id);
     const len = clampInt(p.len, 1, 64, 6);
     const hits = (Array.isArray(p.hits) ? p.hits : [])
       .map(h => Math.round(safeNumber(h, NaN))).filter(h => h >= 1 && h <= len);
