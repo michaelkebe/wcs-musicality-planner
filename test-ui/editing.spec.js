@@ -19,3 +19,18 @@ test('decimals in number fields are rounded', async ({ page }) => {
   const s = await savedState(page);
   expect([s.choreographies[0].start, s.songs[0].sections[0].len, s.patterns[0].len]).toEqual([3, 12, 8]);
 });
+
+test('the timeline is not left dimmed when the selected card is gone', async ({ page }) => {
+  await openApp(page, makeState());
+  const select = () => page.locator('.chip .t').first().click();
+  await select();
+  await expect(page.locator('.cell.dim')).toHaveCount(6);
+  await page.locator('[data-a=choreo-dup]').click();
+  await expect(page.locator('.cell.dim')).toHaveCount(0);
+  await select();
+  await page.locator('[data-a=pat-edit][data-id=eight]').click();
+  await page.locator('[data-a=e-del]').click();
+  await page.locator('[data-a=e-del]').click();
+  await expect(page.locator('.chip')).toHaveCount(1);
+  await expect(page.locator('.cell.dim')).toHaveCount(0);
+});

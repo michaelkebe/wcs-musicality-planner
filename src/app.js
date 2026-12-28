@@ -82,7 +82,7 @@ document.addEventListener('click', ev => {
       if (!ui.choreoClearArm) { ui.choreoClearArm = true; render(); break; }
       ui.choreoClearArm = false; choreo.items = []; ui.sel = null; changed(); toast('Choreography cleared'); break;
     case 'choreo-new': { stopAllPlayback(); const n = { id: uid(), name: 'Choreography ' + (state.choreographies.length + 1), start: 1, items: [] }; state.choreographies.push(n); state.currentChoreo = n.id; ui.sel = null; changed(); break; }
-    case 'choreo-dup': { stopAllPlayback(); const n = JSON.parse(JSON.stringify(choreo)); n.id = uid(); n.name = choreo.name + ' (copy)'; n.items.forEach(it => it.uid = uid()); state.choreographies.push(n); state.currentChoreo = n.id; changed(); break; }
+    case 'choreo-dup': { stopAllPlayback(); const n = JSON.parse(JSON.stringify(choreo)); n.id = uid(); n.name = choreo.name + ' (copy)'; n.items.forEach(it => it.uid = uid()); state.choreographies.push(n); state.currentChoreo = n.id; ui.sel = null; changed(); break; }
     case 'choreo-ren': ui.choreoRenaming = true; render(); setTimeout(() => { const i = document.getElementById('choreoRenameInp'); if (i) { i.focus(); i.select(); } }, 0); break;
     case 'choreo-ren-ok': { const i = document.getElementById('choreoRenameInp'); if (i && i.value.trim()) choreo.name = i.value.trim(); ui.choreoRenaming = false; changed(); break; }
     case 'choreo-del':
@@ -212,6 +212,7 @@ document.addEventListener('click', ev => {
       if (!edit.delArm) { syncEditFields(); edit.delArm = true; renderEditor(); break; }
       state.patterns = state.patterns.filter(p => p.id !== edit.id);
       state.choreographies.forEach(c => c.items = c.items.filter(it => it.pid !== edit.id));
+      if (!choreo.items.some(it => it.uid === ui.sel)) ui.sel = null;
       closeModal(); changed(); break;
     case 'e-save': {
       syncEditFields();

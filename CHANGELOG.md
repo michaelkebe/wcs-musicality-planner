@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Decimals in "Start at count", section lengths and pattern lengths are rounded. A decimal start made the app
   stop updating until it was reloaded.
 - Tapping the tempo of a video works again after the video was rewound or restarted.
+- Duplicating a choreography, or deleting the selected pattern, no longer leaves the whole timeline dimmed.
 
 ## [2.10.0] - 2026-12-20
 
