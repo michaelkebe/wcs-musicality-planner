@@ -193,3 +193,37 @@ test('the first click after typing into a field counts', async ({ page }) => {
   await page.locator('.stats').click(); // empty space
   await expect(page.locator('.sec-h').first()).toContainText('counts 1–16');
 });
+
+test('typed text survives an update of the page', async ({ page }) => {
+  await openApp(page, makeState());
+  await sidebarTab(page, 'song');
+  const name = page.locator('[data-a=sec-name]').first();
+  await name.pressSequentially('Intro');
+  await page.keyboard.press('ArrowLeft');
+  await page.evaluate(() => render()); // like the end of playback
+  await expect(name).toHaveValue('Intro');
+  await expect(name).toBeFocused();
+  await page.evaluate(() => render());
+  await page.locator('[data-a=sec-add]').click(); // nothing typed since the update
+  let s = await savedState(page);
+  expect(s.songs[0].sections).toEqual([{ len: 32, name: 'Intro' }, { len: 32 }, { len: 32 }]);
+  await name.focus();
+  await page.keyboard.press('End');
+  await page.keyboard.type('!');
+  await page.locator('[data-a=m-play]').click();
+  await expect(name).toHaveValue('Intro!');
+  await expect(page.locator('.sec-h').first()).toContainText('Intro!');
+  await page.keyboard.press('Space');
+  await expect(page.locator('[data-a=m-play]')).toContainText('Play');
+
+  await page.locator('#mBpmNum').fill('300');
+  await page.keyboard.press('Tab');
+  await page.evaluate(() => render());
+  await expect(page.locator('#mBpmNum')).toHaveValue('220');
+  await page.locator('[data-a=choreo-ren]').click();
+  await page.locator('#choreoRenameInp').fill('New name');
+  await page.locator('[data-a=set-fives]').click();
+  await page.locator('[data-a=choreo-ren-ok]').click();
+  s = await savedState(page);
+  expect([s.songs[0].bpm, s.choreographies[0].name]).toEqual([220, 'New name']);
+});

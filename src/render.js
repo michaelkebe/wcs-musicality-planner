@@ -53,6 +53,10 @@ function updateNotices() {
   updateViewportMetrics();
 }
 let renderedTab = null;
+/* A render() can come while the user is typing (the video starts, the metronome reaches the end).
+   `typing` is the field in #app with text that is not in `state` yet; render() carries it over.
+   A rename field stays in `typing` until OK or Cancel removes it. The YouTube link has ui.videoDraft. */
+let typing = null, rendering = false;
 function render() {
   const choreo = curChoreo(); const pm = patMap();
   syncVideoMount();
@@ -68,6 +72,10 @@ function render() {
   const prevSide = app.querySelector('.side');
   const sideScroll = prevSide && tab === renderedTab ? prevSide.scrollTop : 0;
   const keepFocus = app.contains(document.activeElement) ? focusSelector(document.activeElement) : null;
+  const draft = typing && app.contains(typing)
+    ? { sel: typing.id ? '#' + typing.id : focusSelector(typing), value: typing.value, focus: typing === document.activeElement, from: typing.selectionStart, to: typing.selectionEnd } : null;
+  typing = null;
+  rendering = true; // removing a focused field can fire its 'change'
   app.innerHTML = `
   <header>
     <h1><span class="h1-main">WCS <span>Musicality</span></span><span class="h1-tail"> Planner</span> <small class="ver" style="font-weight:400;font-size:11px;opacity:.6"><a href="${CHANGELOG_URL}" target="_blank" rel="noopener" title="View the changelog">${esc(APP_VERSION === 'dev' ? 'dev' : 'v' + APP_VERSION)}</a></small></h1>
@@ -122,11 +130,20 @@ function render() {
     </main>
   </div>
   ${renderTransport(tl)}`;
+  rendering = false;
   renderedTab = tab;
   document.body.classList.toggle('m-view-main', ui.tab === 'timeline');
   updateViewportMetrics();
   const side = app.querySelector('.side');
   if (keepFocus) { const el = app.querySelector(keepFocus); if (el) el.focus({ preventScroll: true }); }
+  const field = draft && draft.sel ? app.querySelector(draft.sel) : null;
+  if (field) {
+    typing = field; field.value = draft.value;
+    if (draft.focus) {
+      field.focus({ preventScroll: true });
+      if (draft.from != null) field.setSelectionRange(draft.from, draft.to); // null for number fields
+    }
+  }
   if (side) side.scrollTop = sideScroll;
   bindDnD();
   yt.uncalNotified = false;

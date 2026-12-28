@@ -242,8 +242,20 @@ function fieldChanged() {
   ui.dirty = true; persist(); renderDue = true;
 }
 
+// Takes over what is being typed; needed before an action on pointerdown, which comes before the blur.
+function commitTyping() {
+  const el = document.activeElement;
+  if (el && el.tagName === 'INPUT' && el.closest('#app')) el.blur();
+}
+document.addEventListener('focusout', ev => {
+  // The browser fires no 'change' for a value that render() carried over.
+  if (!rendering && typing && ev.target === typing && typing.dataset.a) typing.dispatchEvent(new Event('change', { bubbles: true }));
+});
+
 document.addEventListener('change', ev => {
+  if (rendering) return;
   const el = ev.target;
+  if (el === typing && el.dataset.a) typing = null;
   disarm(); // e.g. another song picked with the keyboard: Delete must not stay armed for it
   if (el.id === 'songSel') {
     stopAllPlayback();
@@ -283,6 +295,7 @@ document.addEventListener('pointerdown', ev => {
   const cell = ev.target.closest && ev.target.closest('.cell[data-g]');
   if (cell) {
     const g = +cell.dataset.g;
+    commitTyping();
     const videoMode = hasVideo(curSong());
     const canSync = !videoMode || videoCalibrated(curSong().video);
     ev.preventDefault(); lastCellPress = performance.now();
@@ -303,6 +316,7 @@ document.addEventListener('pointerdown', ev => {
   const el = ev.target.closest && ev.target.closest('[data-a]');
   if (!el || !PRESS_ACTIONS[el.dataset.a]) return;
   lastPress = performance.now();
+  commitTyping();
   PRESS_ACTIONS[el.dataset.a]();
 });
 // Touch browsers only unlock audio on release, so resume the context there too.
@@ -311,6 +325,7 @@ document.addEventListener('touchend', unlockAudio, { passive: true });
 
 document.addEventListener('input', ev => {
   const el = ev.target; const a = el.dataset && el.dataset.a;
+  if (el.matches('#app input[type="text"], #app input[type="number"]')) typing = el;
   if (el.id === 'repTitle' && ui.report && ui.report.titleError) {
     ui.report.titleError = false; ui.report.title = el.value;
     const er = document.getElementById('repTitleErr'); if (er) er.remove();
