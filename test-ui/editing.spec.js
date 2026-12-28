@@ -84,3 +84,13 @@ test('the next phrase change after the last section is the end of the song', asy
   await openApp(page, makeState([plain('a')])); // 14 of 32 counts are used
   await expect(page.locator('.stat').nth(2)).toContainText('18 · 2 to next 1');
 });
+
+test('library badges look past the end of the song', async ({ page }) => {
+  const s = makeState([{ ...plain('a'), sections: [{ len: 16 }] }]);
+  s.patterns.push({ id: 'ten', name: 'Ten', len: 10, hits: [9], color: '#a463f2', note: '' });
+  s.choreographies[0].items = [{ uid: 'u1', pid: 'eight', rg: false, ext: 0 }];
+  await openApp(page, s);
+  await expect(page.locator('.pcard', { hasText: 'Ten' }).locator('.badges')).toHaveText('9 → Phrase change');
+  await page.locator('[data-a=add][data-id=ten]').first().click();
+  await expect(page.locator('table.hits tr').last()).toContainText('Phrase change');
+});

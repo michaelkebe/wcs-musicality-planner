@@ -111,7 +111,7 @@ function render() {
         <button data-a="tab" data-v="song" class="${tab === 'song' ? 'on' : ''}">Song structure</button>
         <button data-a="tab" data-v="help" class="${tab === 'help' ? 'on' : ''}">Help</button>
       </div>
-      ${tab === 'patterns' ? renderLibrary(tl, music) : tab === 'song' ? renderSong() : renderHelp()}
+      ${tab === 'patterns' ? renderLibrary(tl) : tab === 'song' ? renderSong() : renderHelp()}
     </aside>
     <main>
       ${renderChoreography(choreo, tl, music)}
@@ -142,7 +142,9 @@ function nextFit(p, tl, music) {
   });
 }
 
-function renderLibrary(tl, music) {
+function renderLibrary(tl) {
+  // The drawn timeline can end before the hit points of a long pattern, so look further ahead here.
+  const music = buildMusic(curSong().sections, tl.endG + Math.max(0, ...state.patterns.map(p => p.len)));
   return `
   <h2>Pattern library <span class="grow"></span><button class="sm" data-a="pat-lib-exp" title="Download every pattern as one JSON file">Export library</button><button class="sm primary" data-a="pat-new">+ Pattern</button></h2>
   <div class="small muted" style="margin-bottom:8px">Click a pattern to add it to the choreography. The badges show where each hit point would land if you added the pattern <b>next</b>.</div>
