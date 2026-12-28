@@ -94,3 +94,13 @@ test('library badges look past the end of the song', async ({ page }) => {
   await page.locator('[data-a=add][data-id=ten]').first().click();
   await expect(page.locator('table.hits tr').last()).toContainText('Phrase change');
 });
+
+test('Fill for phrases explains why it cannot fill', async ({ page }) => {
+  const s = makeState();
+  s.choreographies[0].start = 100; // the song has 64 counts
+  await openApp(page, s);
+  await page.locator('[data-a=choreo-fill]').click();
+  await page.locator('[data-a=choreo-fill]').click();
+  await expect(page.locator('.toast')).toContainText('after the end of the song');
+  await expect(page.locator('.chip')).toHaveCount(2);
+});

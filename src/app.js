@@ -75,7 +75,7 @@ document.addEventListener('click', ev => {
       if (!ui.fillArm) { ui.fillArm = true; render(); break; }
       ui.fillArm = false;
       const plan = planChoreography(state.patterns, curSong().sections, choreo.start);
-      if (!plan.items.length) { toast('Add patterns to the library first'); render(); break; }
+      if (!plan.items.length) { toast(state.patterns.length ? 'The choreography starts after the end of the song' : 'Add patterns to the library first'); render(); break; }
       choreo.items = plan.items.map(it => ({ uid: uid(), pid: it.pid, rg: it.rg, ext: it.ext }));
       ui.sel = null; if (isNarrow()) ui.tab = 'timeline'; changed();
       toast(plan.phrasesTotal
