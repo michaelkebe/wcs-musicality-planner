@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#f4f5f8">
 <script>
   // Applies the stored theme before the first paint; without it a dark-mode user (or a user
-  // who picked Dark on a light device) would see a light flash until app.js runs.
+  // who picked Dark on a light device) would see a light flash until theme.js runs.
   // "system" is the CSS default, so the attribute only has to pin Light or Dark.
   (function () {
     var theme = 'system';
@@ -27,6 +27,13 @@
 <div id="modal-root"></div>
 <script id="embedded-data" type="application/json">null</script>
 <script src="logic.js"></script>
+<script src="defaults.js"></script>
+<script src="state.js"></script>
+<script src="theme.js"></script>
+<script src="render.js"></script>
+<script src="metronome.js"></script>
+<script src="youtube.js"></script>
+<script src="dialogs.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

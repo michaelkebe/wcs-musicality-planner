@@ -145,7 +145,7 @@ test('whip hits the phrase change with its 5 after 6-6-6-6 offset by 4', () => {
 });
 
 test('Rock & Go: whip on the phrase hits two small 1s and the phrase change', () => {
-  // Same lengths/hits as the default library in src/app.js.
+  // Same lengths/hits as the default library in src/defaults.js.
   const pm = {
     sugarPush: { len: 6, hits: [5] }, lsp: { len: 6, hits: [5] }, sugarTuck: { len: 6, hits: [5] },
     insideTurn: { len: 6, hits: [5] }, freeSpin: { len: 6, hits: [3] }, whip: { len: 8, hits: [5] }

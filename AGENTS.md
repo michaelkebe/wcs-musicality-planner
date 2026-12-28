@@ -28,10 +28,17 @@ and match the surrounding style.
 ## Layout
 
 ```
-src/index.html     Shell: #app, #modal-root, <script id="embedded-data">, theme no-flash script, links styles.css/logic.js/app.js
+src/index.html     Shell: #app, #modal-root, <script id="embedded-data">, theme no-flash script, links styles.css and the scripts in load order
 src/styles.css     All styles (CSS variables at :root, light + dark palettes)
 src/logic.js       PURE timing logic, shared by the browser and Node tests (no DOM!)
-src/app.js         State, rendering, events, import/export, persistence
+src/defaults.js    Curated default patterns, songs, choreographies; defaultState()
+src/state.js       Shared constants/helpers, persistence, global `state` and `ui`, accessors, changed()
+src/theme.js       Light / dark / system theme
+src/render.js      render() and all render* functions except modals (incl. renderTransport)
+src/metronome.js   Metronome, count-in, tap tempo, playhead (applyNow)
+src/youtube.js     YouTube player, video clock, calibration actions
+src/dialogs.js     Modals: pattern editor, export, bug report, import; toast, download, clipboard
+src/app.js         Event listeners, drag & drop and the first render(). Loaded last.
 scripts/build.mjs  Inlines CSS + JS into one HTML file and stamps the version
 scripts/serve.mjs  Minimal static file server for local dev
 scripts/release.sh Version bump + CHANGELOG date + commit + local tag (does not push)
@@ -91,7 +98,7 @@ targetOf(countEntry, showFives) -> 'phrase' | 'small1' | 'five' | null
 beatFeel(countEntry)            -> 'down' (odd beats 1,3,5,7) | 'up' (even beats 2,4,6,8)
 clickKind(countEntry, accentFives) -> 'phrase' | 'small1' | 'five' | 'beat'   (metronome sound)
 displayEnd(music, choreoEndG, songLen) -> exclusive end of the timeline as drawn in the grid
-                                (renderGrid calls it; don't re-implement the virtual-section test in app.js)
+                                (renderGrid calls it; don't re-implement the virtual-section test in render.js)
 playRange(mode, music, tl, choreo, songLen, fromG?) -> { start, end, first }   mode: 'song' | 'choreo'
                                 (the app always passes 'song'; 'choreo' is kept for the tests)
 COUNT_IN_TAPS                   -> [5, 6, 7, 8, 1]   (+ COUNT_IN_TIMEOUT_MS 2000, COUNT_IN_MIN_GAP_MS 120)
@@ -119,13 +126,18 @@ clampBpm(v)                     -> 40–220 integer (default 100)
 uid(), PALETTE                  -> random id token, default pattern colors
 ```
 
-The validation and migration code lives here (not in `app.js`) so the Node tests cover legacy
+The validation and migration code lives here (not in the UI scripts) so the Node tests cover legacy
 file shapes. Keep it free of DOM access.
 
 `logic.js` is loaded with a plain `<script>` tag (functions become globals) **and** `require`d by the tests via
 a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax and browser globals.
 
-## App architecture (`app.js`)
+## App architecture (UI scripts)
+
+- **Classic scripts, one shared global scope**: no `import`/`export`. Load order is set in `index.html`:
+  `logic, defaults, state, theme, render, metronome, youtube, dialogs, app`. Functions may call into any file
+  at run time, but code that runs *while loading* may only use earlier files. Top-level names must be unique
+  across files. Each file starts with `'use strict'`.
 
 - **One global `state`** (persisted) and **one global `ui`** (transient: tab, selection, armed confirmations, drag).
   `state.songs` holds the named song structures and `state.currentSong` picks the active one; always read
@@ -171,7 +183,7 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
 - The pattern editor modal works on a copy in `edit`. Call `syncEditFields()` before re-rendering it so typed text
   isn't lost.
 
-### Metronome (`app.js`, section `METRONOME`)
+### Metronome (`metronome.js`)
 
 - Web Audio **lookahead scheduler**: `setInterval(metroSchedule, 25ms)` schedules clicks up to 120 ms ahead
   on `AudioContext.currentTime`; `requestAnimationFrame(metroFrame)` pops the queue when a click is heard and
@@ -219,7 +231,7 @@ a guarded `module.exports`. Keep it free of DOM access, `import`/`export` syntax
   (`wcs-musicality-planner:theme:v1`, `THEME_KEY`) and is never written into `state`, exported or
   imported. Don't move it into `state.settings`.
 - A small inline script in `index.html` applies the stored value before the first paint, so a dark
-  user never sees a light flash; `applyTheme()` in `app.js` repeats it on load and on every change.
+  user never sees a light flash; `applyTheme()` in `theme.js` repeats it on load and on every change.
   Keep the key and the two background colors in sync in both places.
 - The dark palette is written out twice in `styles.css` (`:root[data-theme="dark"]` and
   `:root[data-theme="system"]` inside the media query) instead of `light-dark()`, for older phone
@@ -300,7 +312,7 @@ Besides the everything file (`wcs-musicality.json`), each item can be saved on i
 - The GitHub link is opened with an `<a target="_blank" rel="noopener">` click only after the
   user presses **Open GitHub issue**.
 
-### YouTube video songs (`app.js`, section `YOUTUBE VIDEO`)
+### YouTube video songs (`youtube.js`)
 
 - A song's optional `video` field is validated by `cleanVideo()` in `normalize()` (valid id alone is kept;
   bad calibration is dropped). It round-trips through autosave, all exports and single-song export/import;
@@ -351,7 +363,7 @@ Besides the everything file (`wcs-musicality.json`), each item can be saved on i
 2. localStorage key `STORAGE_KEY` (if storage is available, probed safely),
 3. `defaultState()`: `DEFAULT_PATTERNS`, the curated `DEFAULT_SONGS` and `DEFAULT_CHOREOGRAPHIES`.
 
-`DEFAULT_PATTERNS`, `DEFAULT_SONGS` and `DEFAULT_CHOREOGRAPHIES` (top of `app.js`) are curated by the
+`DEFAULT_PATTERNS`, `DEFAULT_SONGS` and `DEFAULT_CHOREOGRAPHIES` (`defaults.js`) are curated by the
 maintainer: names, lengths, hit points/sections, tempos and **fixed IDs**. Don't change them on your own, since
 exported files reference the IDs. `defaultState()` selects "Devil in a Dress - Teddy Swims" (`currentSong`)
 and "Classic 6-6-6-8" (`currentChoreo`). All default songs are video-backed (`Dig Deep - Mazde`,
@@ -363,11 +375,11 @@ output into multiple files or load external resources (CDNs, fonts) at runtime.
 
 ## Build & versioning
 
-- `build.mjs` replaces `<link rel="stylesheet" href="styles.css">` and the two `<script src=…>` tags in
-  `src/index.html` **exactly**. If you change those tags, update the regexes. The build fails if it doesn't
-  find all 3.
+- `build.mjs` replaces `<link rel="stylesheet" href="styles.css">` and every `<script src="name.js"></script>` tag in
+  `src/index.html` (keep exactly that form). A new script only needs a tag there; the build fails if a
+  `src/*.js` file isn't inlined.
 - Inlined JS must not contain `</script` (the build checks for it).
-- `__APP_VERSION__` in `app.js` is replaced with: `$APP_VERSION` → tag name from `GITHUB_REF_NAME` (on tag
+- `__APP_VERSION__` in `state.js` is replaced with: `$APP_VERSION` → tag name from `GITHUB_REF_NAME` (on tag
   builds) → `package.json` version. A leading `v` is stripped. Unbuilt source shows `dev`.
 
 ## Releasing (maintainer workflow, don't do this unless asked)

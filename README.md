@@ -23,7 +23,7 @@ Working on the code with an AI coding agent? See [AGENTS.md](AGENTS.md).
 ## Project layout
 
 ```
-src/            app source (index.html, styles.css, logic.js, app.js)
+src/            app source (index.html, styles.css, logic.js and the UI scripts, see AGENTS.md)
 scripts/        build.mjs (inlines everything into one file), serve.mjs (local server),
                 release.sh (version bump, CHANGELOG date, commit and tag)
 test/           unit tests for the timing logic (node:test)

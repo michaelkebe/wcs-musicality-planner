@@ -1,7 +1,7 @@
 // Builds dist/index.html: a single self-contained file (CSS + JS inlined).
 // A single file keeps the app working offline from file://.
 // Version: $APP_VERSION, else the git tag (GITHUB_REF_NAME, e.g. v1.2.3), else package.json.
-import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,9 +25,12 @@ let html = src('index.html');
 let replaced = 0;
 // Function replacers: JS source contains "$" sequences that String.replace would interpret.
 html = html.replace(/<link rel="stylesheet" href="styles\.css">/, () => { replaced++; return `<style>\n${src('styles.css')}</style>`; });
-html = html.replace(/<script src="logic\.js"><\/script>/, () => { replaced++; return `<script>\n${guard(src('logic.js'), 'logic.js')}</script>`; });
-html = html.replace(/<script src="app\.js"><\/script>/, () => { replaced++; return `<script>\n${guard(src('app.js'), 'app.js')}</script>`; });
-if (replaced !== 3) throw new Error(`Expected 3 inlined assets, got ${replaced}`);
+const inlined = [];
+html = html.replace(/<script src="([\w-]+\.js)"><\/script>/g, (_, f) => { inlined.push(f); return `<script>\n${guard(src(f), f)}</script>`; });
+if (replaced !== 1) throw new Error('styles.css was not inlined');
+// A script file that index.html doesn't load (or loads with an unexpected tag) would be missing from the build.
+const missing = readdirSync(join(root, 'src')).filter(f => f.endsWith('.js') && !inlined.includes(f));
+if (missing.length) throw new Error(`Not inlined from src/: ${missing.join(', ')}`);
 
 html = html.split('__APP_VERSION__').join(version);
 
