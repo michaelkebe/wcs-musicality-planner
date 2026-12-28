@@ -24,7 +24,8 @@ function hitAt(tl, g) {
   return false;
 }
 function ensureAudio() {
-  if (metro.ctx) return metro.ctx;
+  // An import or a reset can change the volume without the slider being moved.
+  if (metro.ctx) { metro.master.gain.value = state.settings.volume; return metro.ctx; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) { toast('Audio is not supported in this browser'); return null; }
   metro.ctx = new AC();

@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Counts to next phrase change" no longer shows "null" when the choreography ends in the last section of the song.
 - The badges in the pattern library also show hits that would land just after the end of the song.
 - **Fill for phrases** gives the right reason when the choreography starts after the end of the song.
+- After an import or a reset, the metronome plays at the volume the slider shows.
 
 ## [2.10.0] - 2026-12-20
 

@@ -124,3 +124,13 @@ test('unreadable data is not overwritten when there is no room for a copy', asyn
   await expect(page.locator('.notice')).toHaveCount(2);
   expect(await page.evaluate(k => localStorage.getItem(k), KEY)).toBe('broken');
 });
+
+test('the metronome uses the volume of imported data', async ({ page }) => {
+  await openApp(page, makeState(undefined, { volume: 0.7 }));
+  const play = page.locator('[data-a=m-play]');
+  await play.click();
+  await play.click();
+  await importText(page, JSON.stringify(makeState(undefined, { volume: 0.25 })));
+  await play.click();
+  await expect.poll(() => page.evaluate(() => metro.master.gain.value)).toBeCloseTo(0.25, 3);
+});
