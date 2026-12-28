@@ -6,7 +6,7 @@
   "private": true,
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test test/",
+    "test": "node --test test/*.test.js",
     "test:ui": "playwright test",
     "test:ui:webkit": "WEBKIT=1 playwright test --project=webkit --project=webkit-phone",
     "start": "node scripts/serve.mjs src",

@@ -17,7 +17,7 @@ land on **phrase changes** and **small 1s** (the 1 of an 8-count inside a phrase
 ## Commands
 
 ```bash
-npm test           # node --test test/   (must pass before any commit)
+npm test           # node --test test/*.test.js   (must pass before any commit)
 npm run test:ui    # Playwright UI tests in test-ui/ (once: npm ci && npx playwright install chromium)
 npm run test:ui:webkit  # same in WebKit; needs a supported OS (not Arch), always runs on GitHub
 npm run build      # -> dist/index.html (single self-contained file)
