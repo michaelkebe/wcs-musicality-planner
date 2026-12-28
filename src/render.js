@@ -172,7 +172,7 @@ function renderSong() {
   const total = song.sections.reduce((a, s) => a + s.len, 0);
   const autoNames = autoSectionNames(song.sections);
   return `
-  <h2>Song structure <span class="grow"></span><span class="small muted">${song.bpm} BPM · ${total} counts</span></h2>
+  <h2>Song structure <span class="grow"></span><span class="small muted"><span id="songBpm">${song.bpm}</span> BPM · ${total} counts</span></h2>
   <div class="songname">
     <span class="name">${esc(song.name)}</span>
     <button class="sm" data-a="song-exp" title="Download this song structure as a JSON file">Export song</button>

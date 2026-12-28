@@ -104,3 +104,12 @@ test('Fill for phrases explains why it cannot fill', async ({ page }) => {
   await expect(page.locator('.toast')).toContainText('after the end of the song');
   await expect(page.locator('.chip')).toHaveCount(2);
 });
+
+test('the Song tab shows tempo changes from the player bar', async ({ page }) => {
+  await openApp(page, makeState());
+  await sidebarTab(page, 'song');
+  await page.locator('[data-a=m-bpm-step][data-v="1"]').click();
+  await expect(page.locator('.side h2')).toContainText('121 BPM');
+  await page.locator('#mBpmRange').fill('90');
+  await expect(page.locator('.side h2')).toContainText('90 BPM');
+});

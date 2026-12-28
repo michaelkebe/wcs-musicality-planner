@@ -302,7 +302,7 @@ document.addEventListener('input', ev => {
     const er = document.getElementById('repTitleErr'); if (er) er.remove();
   }
   if (a === 'm-vol') { state.settings.volume = +el.value; if (metro.master) metro.master.gain.value = state.settings.volume; }
-  else if (a === 'm-bpm-range') { curSong().bpm = clampBpm(el.value); const n = document.getElementById('mBpmNum'); if (n) n.value = curSong().bpm; }
+  else if (a === 'm-bpm-range') { curSong().bpm = clampBpm(el.value); showBpm(); }
   else if (a === 'yt-url') { ui.videoDraft = { songId: curSong().id, value: el.value }; ui.videoErr = ''; }
 });
 document.addEventListener('change', ev => { if (ev.target.dataset && ev.target.dataset.a === 'm-bpm-range') { setBpm(ev.target.value); } });

@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The badges in the pattern library also show hits that would land just after the end of the song.
 - **Fill for phrases** gives the right reason when the choreography starts after the end of the song.
 - After an import or a reset, the metronome plays at the volume the slider shows.
+- The tempo in the Song tab follows changes made in the player bar.
 
 ## [2.10.0] - 2026-12-20
 

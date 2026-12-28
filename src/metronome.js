@@ -276,8 +276,13 @@ function hideCountIn() {
 }
 function setBpm(v) {
   curSong().bpm = clampBpm(v); persist();
-  const n = document.getElementById('mBpmNum'), r = document.getElementById('mBpmRange');
-  if (n) n.value = curSong().bpm; if (r) r.value = curSong().bpm;
+  const r = document.getElementById('mBpmRange'); if (r) r.value = curSong().bpm;
+  showBpm();
+}
+// Updates the tempo in place: a render() would interrupt dragging the slider.
+function showBpm() {
+  const n = document.getElementById('mBpmNum'), s = document.getElementById('songBpm');
+  if (n) n.value = curSong().bpm; if (s) s.textContent = curSong().bpm;
 }
 function tapTempo() {
   const now = performance.now();
