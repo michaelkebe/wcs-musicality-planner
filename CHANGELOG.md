@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.11.0] - 2026-12-28
+
 ### Added
 
 - A notice at the top of the app when changes can't be saved (for example because the browser storage
