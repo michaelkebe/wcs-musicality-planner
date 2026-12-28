@@ -231,6 +231,12 @@ function handleYtState(data) {
     } catch (e) {}
     setPlayingClass(true);
     render();
+  } else if (data === 0 && yt.playing && state.settings.loop) {
+    // The video ended before the timeline did (or it isn't calibrated, so there is no timeline end).
+    const v = curSong().video, g0 = videoCalibrated(v) ? videoCountAt(0, v) : -1;
+    yt.loopAt = performance.now();
+    ytSeek(0, true);
+    yt.curG = g0; yt.lastG = g0; applyNow(false);
   } else if (data === 2 || data === 0 || data === 5 || data === -1) {
     if (data === 2 || data === 0) yt.wantPlaying = false;
     yt.playing = false; yt.buffering = false; yt.curG = -1; yt.lastG = null;

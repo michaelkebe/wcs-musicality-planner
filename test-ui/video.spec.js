@@ -197,3 +197,22 @@ test('setting the first 1 again keeps the nudged beat length', async ({ page }) 
   expect(v.beat).toBe(beat);
   expect(v.anchor).toBeCloseTo(4, 0);
 });
+
+for (const [what, video] of [['ends before the song structure', VIDEO], ['is not calibrated', { id: 'fakeVideo01' }]]) {
+  test(`Loop restarts a video that ${what}`, async ({ page }) => {
+    await openVideo(page, [song(video)], { loop: true });
+    const play = page.locator('[data-a=m-play]');
+    await play.click();
+    await run(page, 10000);
+    await player(page, 'set(0, 10)'); // ended
+    await run(page, 1000);
+    expect(await player(page, 'state')).toBe(1);
+    expect(await player(page, 'getCurrentTime()')).toBeLessThan(1.5);
+    await expect(play).toContainText('Stop');
+    await page.locator('[data-a=m-loop]').uncheck();
+    await player(page, 'set(0, 10)');
+    await run(page, 1000);
+    expect(await player(page, 'state')).toBe(0);
+    await expect(play).toContainText('Play');
+  });
+}
